@@ -123,7 +123,7 @@ export function delegateHires(s: GameState, m: Mods, dt = 0.5, pps = 0): void {
   }
 }
 
-export function buyGen(s: GameState, id: string, m: Mods, amount = s.settings.buyAmount): number {
+export function buyGen(s: GameState, id: string, m: Mods, amount = 1): number {
   const g = GEN_BY_ID[id];
   if (!g || !canBuyGen(s, id)) return 0;
   const owned = s.gens[id] ?? 0;

@@ -3,7 +3,7 @@ import { EVENT_BY_ID } from '../data/events';
 import { FORMATIE_SECONDS } from '../data/prestige';
 import { KAFKA_QUOTES, TICKER } from '../data/ticker';
 import { fmt, fmtTime } from '../engine/format';
-import { actions } from '../store';
+import { actions, useTabGuard } from '../store';
 import { Bar, useS } from './common';
 import { Pasfoto, randomAvatar } from './Pasfoto';
 
@@ -202,6 +202,28 @@ export function Ending() {
             </div>
           </>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** Het spel is in een ander tabblad verder gegaan: hier niet meer opslaan. */
+export function OtherTab() {
+  const other = useTabGuard((x) => x.other);
+  if (!other) return null;
+  return (
+    <div className="modal-bg">
+      <div className="modal letter">
+        <h3>📑 Dubbele dienst geconstateerd</h3>
+        <p>
+          Incrafka is ook in een ander tabblad geopend, en dat tabblad heeft net opgeslagen. Om te voorkomen dat de tabbladen elkaars
+          voortgang overschrijven, is dit tabblad gepauzeerd. Ambtenaren mogen namelijk maar op één plek tegelijk zijn (dat staat in de
+          regeling).
+        </p>
+        <p>Speel verder in het andere tabblad, of sluit dat en herlaad deze pagina.</p>
+        <button className="btn big" onClick={() => location.reload()}>
+          Herladen (nadat het andere tabblad dicht is)
+        </button>
       </div>
     </div>
   );

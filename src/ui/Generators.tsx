@@ -13,12 +13,6 @@ import { actions } from '../store';
 import { QuickUpgrades } from './Upgrades';
 import { Amount, Bar, CostView, Panel, RES_META, useS } from './common';
 
-const AMOUNTS: { v: number; label: string }[] = [
-  { v: 1, label: '×1' },
-  { v: 10, label: '×10' },
-  { v: 100, label: '×100' },
-  { v: -1, label: 'Max' },
-];
 
 /** Horizon waarmee overleg/kamerbrieven worden omgerekend naar paraafjes. */
 const HORIZON = 60;
@@ -185,19 +179,7 @@ export function Generators({ onMoreUpgrades }: { onMoreUpgrades?: () => void } =
   const isOpen = (p: number) => open[p] ?? p >= s.phase - 1;
 
   return (
-    <Panel
-      title="Medewerkers"
-      sub={
-        <div className="amounts">
-          Aannemen:
-          {AMOUNTS.map((a) => (
-            <button key={a.v} className={s.settings.buyAmount === a.v ? 'on' : ''} onClick={() => actions.setting('buyAmount', a.v)}>
-              {a.label}
-            </button>
-          ))}
-        </div>
-      }
-    >
+    <Panel title="Medewerkers">
       <Career />
       <QuickUpgrades onMore={onMoreUpgrades ?? (() => {})} />
       <Organogram />
@@ -320,7 +302,8 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
   const m = rates.mods;
   const n = s.settings.notation;
   const owned = s.gens[g.id] ?? 0;
-  const amt = buyAmountFor(s, g.id, m);
+  const amt = 1;
+  const maxN = buyAmountFor(s, g.id, m, -1);
   const res = costRes(g);
   const cost = genCost(g, owned, amt, m);
   const needsTender = g.tender > 0 && !s.tenderDone[g.id];
@@ -401,8 +384,9 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
             <small>groei door voor meer ruimte</small>
           </button>
         ) : (
-          <button className="btn buy" disabled={s.res[res] < cost || s.formatie > 0 || amt < 1} onClick={() => actions.buyGen(g.id)}>
-            Aannemen {amt > 1 ? `×${amt}` : ''}
+          <div className="buy-col">
+          <button className="btn buy" disabled={s.res[res] < cost || s.formatie > 0} onClick={() => actions.buyGen(g.id, 1)}>
+            Aannemen
             {takeover > 0 && <small className="takeover">↓ neemt {takeover} van je over</small>}
             {freeKids.length > 0 && (
               <small className="takeover" title="Je nieuwe leidinggevende werft ze zelf, binnen een paar seconden, van het eigen formatiebudget">
@@ -416,6 +400,12 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
             )}
             <CostView cost={{ [res]: cost }} s={s} />
           </button>
+          {maxN > 1 && s.res[res] >= genCost(g, owned, maxN, m) && (
+            <button className="btn-all" onClick={() => actions.buyGen(g.id, maxN)} title={`Neem er in één keer ${maxN} aan`}>
+              + alle {maxN}
+            </button>
+          )}
+          </div>
         )}
       </div>
     </div>

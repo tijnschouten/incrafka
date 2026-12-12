@@ -1,6 +1,7 @@
 import { ACHIEVEMENTS } from '../data/achievements';
 import { GENERATORS } from '../data/generators';
 import { PHASES, phaseFor } from '../data/phases';
+import { phaseOpenedBy } from '../data/hierarchy';
 import { CHALLENGE_BY_ID } from '../data/prestige';
 import { FINALE_ID, TOOL_LINES, UPGRADES, UPGRADE_BY_ID } from '../data/upgrades';
 import {
@@ -156,7 +157,8 @@ function slowChecks(s: GameState, rates: Rates) {
   // Automatisch doorgroeien (hoort bij de automatische personeelsplanning)
   if (m.autobuyGens && s.settings.autobuyGens) {
     let guard = 0;
-    while ((promotionCost(s, m) ?? Infinity) <= s.res.paraaf * 0.5 && guard++ < 20) promote(s, m);
+    // Nooit automatisch door een fase-poort: het mandaat voor een nieuwe fase kies je zelf.
+    while (!phaseOpenedBy(s.rank + 1) && (promotionCost(s, m) ?? Infinity) <= s.res.paraaf * 0.5 && guard++ < 20) promote(s, m);
   }
 
   // Automatisch reorganiseren

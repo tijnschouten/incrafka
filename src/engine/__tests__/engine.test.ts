@@ -192,6 +192,27 @@ describe('bureaus en postvak', () => {
     s.activeChallenge = 'c_vendorlock';
     expect(computeRates(s).cut).toBeCloseTo(0.6, 6);
   });
+  it('automatisch doorgroeien stopt voor een fase-poort', () => {
+    const s = initialState();
+    s.upgrades.t_vliegwiel_2 = true; // bouwt zelf medewerkers (automatisch aannemen + doorgroeien)
+    s.settings.autobuyGens = true;
+    s.rank = 11;
+    s.phase = 3;
+    s.res.paraaf = s.resRun.paraaf = 1e20;
+    for (let i = 0; i < 10; i++) tick(s, 0.5, { rand: () => 0.99 });
+    expect(s.rank).toBe(13); // 14 (Opperambtenaar) opent fase 4: dat doe je zelf
+    expect(s.phase).toBe(3);
+  });
+  it('na een reorganisatie met Snel Bouwen schiet je niet vanzelf door fase 1 heen', () => {
+    const s = initialState();
+    s.reorgs = 3;
+    s.skills.i3b = true; // automatisch aannemen vanaf de start
+    s.settings.autobuyGens = true;
+    s.res.paraaf = s.resRun.paraaf = 1e15;
+    for (let i = 0; i < 10; i++) tick(s, 0.5, { rand: () => 0.99 });
+    expect(s.rank).toBe(2); // rang 3 opent fase 2: die klik doe je zelf
+    expect(s.phase).toBe(1);
+  });
   it('werkflow verhoogt de stempelwaarde bij snel stempelen', () => {
     const s = initialState();
     const r = computeRates(s);

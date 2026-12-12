@@ -714,3 +714,6 @@ body.phase-5 .income-line .small { color: #b5aed6; }
 body.phase-5 .income-line .big { color: #8fe0a8; }
 body.phase-5 .archive-progress { background: #fffdf5; color: var(--ink); }
 body.phase-5 .archive-progress h3 { color: #1d4f7c; }
+.buy-col { display: flex; flex-direction: column; gap: 3px; align-items: stretch; }
+.btn-all { font: inherit; font-size: 11px; padding: 2px 6px; border: 1px dashed #b9ae95; border-radius: 4px; background: transparent; color: #1d4f7c; cursor: pointer; }
+.btn-all:hover { background: #eef4fa; border-style: solid; }

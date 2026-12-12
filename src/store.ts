@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import * as A from './engine/actions';
 import { computeMods, computeRates, type Rates } from './engine/formulas';
 import { applyOffline, tick } from './engine/tick';
-import { clearLocal, exportSave, importSave, loadLocal, saveLocal } from './engine/save';
+import { SAVE_KEY, clearLocal, exportSave, importSave, loadLocal, saveLocal } from './engine/save';
 import { initialState, newForm, notify } from './engine/state';
 import type { GameState, ResId } from './engine/types';
 import { fmtTime } from './engine/format';
@@ -64,6 +64,20 @@ let histAcc = 0;
 
 let ffBusy = false;
 
+// ── Eén tabblad tegelijk ────────────────────────────────────────────────
+// Twee tabbladen van dezelfde site delen localStorage en zouden elkaars save
+// overschrijven. Schrijft een ander tabblad, dan stopt dit tabblad met opslaan.
+export const useTabGuard = create<{ other: boolean }>(() => ({ other: false }));
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === SAVE_KEY && e.newValue) useTabGuard.setState({ other: true });
+  });
+}
+function persist(s: GameState) {
+  if (useTabGuard.getState().other) return;
+  saveLocal(s);
+}
+
 // ── Inkomsten per bron, laatste minuut ─────────────────────────────────
 type Src = A.IncomeSource;
 const SRCS: Src[] = ['stempel', 'post', 'medewerkers', 'events'];
@@ -90,7 +104,7 @@ function sampleIncome() {
 
 function loop() {
   const now = performance.now();
-  if (ffBusy) {
+  if (ffBusy || useTabGuard.getState().other) {
     last = now;
     return;
   }
@@ -121,14 +135,14 @@ function loop() {
   }
   if (saveAcc >= 10) {
     saveAcc = 0;
-    saveLocal(st.s);
+    persist(st.s);
   }
 }
 
 export function startLoop() {
   last = performance.now();
   const id = setInterval(loop, 50);
-  const onHide = () => saveLocal(useGame.getState().s);
+  const onHide = () => persist(useGame.getState().s);
   window.addEventListener('beforeunload', onHide);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') onHide();
@@ -165,7 +179,7 @@ export const actions = {
       return r;
     }),
   promote: () => act((s) => A.promote(s, mods())),
-  buyGen: (id: string) => act((s) => A.buyGen(s, id, mods())),
+  buyGen: (id: string, n = 1) => act((s) => A.buyGen(s, id, mods(), n)),
   startTender: (id: string) => act((s) => A.startTender(s, id, mods())),
   buyUpgrade: (id: string) => act((s) => A.buyUpgrade(s, id, mods())),
   clickEvent: () => act((s) => A.clickEvent(s)),
@@ -180,7 +194,7 @@ export const actions = {
   continueAfterEnd: () => act((s) => { s.endSeen = true; }),
   setting: <K extends keyof GameState['settings']>(k: K, v: GameState['settings'][K]) => act((s) => { s.settings[k] = v; }),
   dismissNotice: (id: number) => act((s) => { s.notices = s.notices.filter((n) => n.id !== id); }),
-  save: () => saveLocal(useGame.getState().s),
+  save: () => persist(useGame.getState().s),
   exportSave: () => exportSave(useGame.getState().s),
   importSave: (code: string) => {
     const s = importSave(code);

@@ -10,7 +10,7 @@ import { Header } from './Header';
 import { Jubilea, Settings } from './Jubilea';
 import { Loket } from './Loket';
 import { Luma } from './Luma';
-import { Ending, EventPopup, Formatie, Intro, Notices, Ticker } from './Overlays';
+import { Ending, EventPopup, Formatie, Intro, Notices, Ticker, OtherTab } from './Overlays';
 import { Bezuinigingen, Kabinet, Reorganisatie } from './Prestige';
 import { SkillTree } from './SkillTree';
 import { ArchiveProgress, Autonomie, Tools } from './Tools';
@@ -150,6 +150,7 @@ export function App() {
       <Notices />
       <Formatie />
       <Intro />
+      <OtherTab />
       <Ending />
     </div>
   );
