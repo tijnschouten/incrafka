@@ -55,8 +55,12 @@ export function createBot(opts: BotOptions = {}) {
     for (const g of GENERATORS) if (g.tender > 0 && !s.tenderDone[g.id] && genVisible(s, g)) startTender(s, g.id, m);
 
     const style = opts.style ?? 'smart';
+    for (let i = 0; i < MAIL * DT * human && s.inbox.items.length; i++) {
+      const it = s.inbox.items[0];
+      handleMail(s, rand() < 0.9 ? it.action : (((it.action + 1) % 3) as 0 | 1 | 2), rates);
+    }
     if (style === 'random' || style === 'impulsive') {
-      randomStep(s, m, DT, style === 'impulsive');
+      randomStep(s, m, style === 'impulsive');
       tick(s, DT, { rand });
       t += DT;
       if (s.phase > lastPhase) {
@@ -80,18 +84,13 @@ export function createBot(opts: BotOptions = {}) {
       return;
     }
 
-    for (let i = 0; i < MAIL * DT * human && s.inbox.items.length; i++) {
-      const it = s.inbox.items[0];
-      handleMail(s, rand() < 0.9 ? it.action : (((it.action + 1) % 3) as 0 | 1 | 2), rates);
-    }
-
     // Doorgroeien zodra je aan de functie-eisen voldoet; voldoe je aan de productie-eis, dan spaar je ervoor.
     let saving = false;
     for (let k = 0; k < 5; k++) {
       const pc = promotionCost(s, m);
       const need = promotionPps(s, m);
       if (pc === null || need === null || s.rank >= (opts.maxRank ?? 99)) break;
-      if (computeRates(s, m).pps.paraaf < need) break;
+      if (computeRates(s, m).basePps < need) break;
       if (!promote(s, m)) {
         saving = (pc - s.res.paraaf) / Math.max(1, rates.pps.paraaf) < 120;
         break;
@@ -156,11 +155,8 @@ export function createBot(opts: BotOptions = {}) {
 
   /** Een speler die elke paar seconden iets willekeurigs koopt dat betaalbaar is. */
   let nextRandom = 0;
-  function randomStep(s: GameState, m: ReturnType<typeof computeMods>, DT: number, cheapest = false) {
-    const rates = computeRates(s, m);
-    for (let i = 0; i < CLICKS * DT; i++) stamp(s, rates);
-    for (let i = 0; i < MAIL * DT && s.inbox.items.length; i++) handleMail(s, s.inbox.items[0].action, rates);
-    if (s.event && rand() < 0.5 * DT) clickEvent(s);
+  function randomStep(s: GameState, m: ReturnType<typeof computeMods>, cheapest = false) {
+    // Stempelen, post en events gaan voor alle speelstijlen hetzelfde (in step): alleen het kopen verschilt.
     for (const g of GENERATORS) if (g.tender > 0 && !s.tenderDone[g.id] && genVisible(s, g)) startTender(s, g.id, m);
     if (t < nextRandom) return;
     nextRandom = t + (cheapest ? 1 : 2);

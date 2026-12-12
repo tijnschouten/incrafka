@@ -171,9 +171,10 @@ const verdiend: UpgradeDef[] = [
 ];
 
 // Diepere stappen in de boom zijn investeringen: daar spaar je voor (de startpunten blijven goedkoop).
+// De eerste stappen (tot ~20.000) blijven goedkoop: het begin moet vlot lopen.
 const TREE_COST = 3;
 for (const u of [...clickUpgrades, ...personeel, ...organisatie, ...overleg, ...archief, ...POST_UPGRADES]) {
-  if (u.requires?.length && u.cost.paraaf) u.cost = { ...u.cost, paraaf: u.cost.paraaf * TREE_COST };
+  if (u.requires?.length && u.cost.paraaf && u.cost.paraaf >= 20_000) u.cost = { ...u.cost, paraaf: u.cost.paraaf * TREE_COST };
 }
 
 export const UPGRADES: UpgradeDef[] = [...clickUpgrades, ...personeel, ...organisatie, ...overleg, ...archief, ...POST_UPGRADES, ...toolUpgrades, ...autonomie, ...finale, ...verdiend];

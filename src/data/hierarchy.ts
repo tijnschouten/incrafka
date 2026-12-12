@@ -12,14 +12,14 @@ export interface Rank {
 /** Jouw carrièreladder. Index 0 = waar je begint. Je mag alleen aannemen wat onder jou staat. */
 export const RANKS: Rank[] = [
   { name: 'Medior Beleidsmedewerker', cost: 0, unlocks: ['stagiair', 'junior'], flavor: 'Schaal 10. Je hebt een eigen bureau en een gedeelde plant.' },
-  { name: 'Senior Beleidsmedewerker', cost: 600, pps: 40, unlocks: ['nietmachine'], flavor: 'Je mag nu "even sparren" zeggen zonder dat iemand opkijkt.' },
-  { name: 'Strategisch Senior Beleidsmedewerker', cost: 5_000, pps: 300, unlocks: ['senior'], flavor: 'Strategisch betekent: je kijkt iets vaker uit het raam.' },
+  { name: 'Senior Beleidsmedewerker', cost: 500, pps: 25, unlocks: ['nietmachine'], flavor: 'Je mag nu "even sparren" zeggen zonder dat iemand opkijkt.' },
+  { name: 'Strategisch Senior Beleidsmedewerker', cost: 5_000, pps: 200, unlocks: ['senior'], flavor: 'Strategisch betekent: je kijkt iets vaker uit het raam.' },
   { name: 'Coördinerend Strategisch Senior Beleidsmedewerker', cost: 30_000, pps: 2_000, unlocks: ['werkgroep'], flavor: 'Je coördineert de strategie van het senior-zijn. Je mag werkgroepen voorzitten.' },
   { name: 'Waarnemend Plaatsvervangend Teamleider a.i.', cost: 3_000_000, pps: 50_000, unlocks: [], span: 2, flavor: 'Je neemt waar voor de plaatsvervanger, tijdelijk, voor onbepaalde tijd.' },
   { name: 'Afdelingshoofd', cost: 1e7, pps: 100_000, unlocks: ['teamleider', 'stuurgroep'], flavor: 'Je hebt nu een kamer met een deur. De deur staat altijd open. Symbolisch.' },
   { name: 'Plaatsvervangend Clustermanager', cost: 1e9, pps: 1e7, unlocks: [], span: 2, flavor: 'Niemand weet wat een cluster is. Jij vervangt de baas ervan.' },
-  { name: 'Clustermanager', cost: 5e9, pps: 3e7, unlocks: ['afdeling', 'klankbord'], flavor: 'Je managet nu het cluster. Het cluster is tevreden.' },
-  { name: 'Plaatsvervangend Directeur', cost: 3e10, pps: 2e8, unlocks: [], span: 2, flavor: 'Je mag de directeur vervangen op recepties met bitterballen.' },
+  { name: 'Clustermanager', cost: 5e9, pps: 1.5e7, unlocks: ['afdeling', 'klankbord'], flavor: 'Je managet nu het cluster. Het cluster is tevreden.' },
+  { name: 'Plaatsvervangend Directeur', cost: 3e10, pps: 1e8, unlocks: [], span: 2, flavor: 'Je mag de directeur vervangen op recepties met bitterballen.' },
   { name: 'Directeur', cost: 1.5e11, pps: 6e8, unlocks: ['directie', 'vooroverleg'], flavor: 'Je agenda wordt beheerd door iemand die jouw agenda beter kent dan jij.' },
   { name: 'Plaatsvervangend Directeur-Generaal', cost: 6e11, pps: 2e9, unlocks: [], span: 3, flavor: 'Je hebt een dienstauto. Hij staat in de file, maar wel als dienstauto.' },
   { name: 'Secretaris-Generaal', cost: 2e12, pps: 5e9, unlocks: ['dg', 'kwartiermaker'], flavor: 'De hoogste ambtenaar van het ministerie. Tot nu toe.' },

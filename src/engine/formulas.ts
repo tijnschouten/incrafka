@@ -176,7 +176,7 @@ export function nextMilestone(n: number): number | null {
   return MILESTONES.find((t) => t > n) ?? null;
 }
 
-export const ARCHIEF_TRICKLE = 0.0003;
+export const ARCHIEF_TRICKLE = 0.0006;
 const L = (x: number) => Math.log10(1 + Math.max(0, x));
 
 export function resourceMultipliers(s: GameState, m: Mods) {
@@ -200,6 +200,8 @@ export interface Rates {
   resMults: ReturnType<typeof resourceMultipliers>;
   lumaMult: number;
   buffAll: number;
+  /** Vaste productie (paraafjes/s) zonder tijdelijke boosts: daar toetst de functie-eis aan. */
+  basePps: number;
 }
 
 export function computeRates(s: GameState, mods?: Mods): Rates {
@@ -251,7 +253,10 @@ export function computeRates(s: GameState, mods?: Mods): Rates {
     pps.notulen = n;
   }
   const clickValue = 1 * m.click + m.clickPps * pps.paraaf;
-  return { mods: m, dep, cut, pps, genProd, genMult, clickValue, resMults: rm, lumaMult, buffAll };
+  // Tijdelijke boosts (Kamervraag e.d.) tellen niet mee voor de functie-eis; storingen wel.
+  const boosted = s.buffs.some((b) => b.all || b.res);
+  const basePps = boosted ? computeRates({ ...s, buffs: s.buffs.filter((b) => !b.all && !b.res) }, m).pps.paraaf : pps.paraaf;
+  return { mods: m, dep, cut, pps, genProd, genMult, clickValue, resMults: rm, lumaMult, buffAll, basePps };
 }
 
 // ── Kosten ─────────────────────────────────────────────────────────────
@@ -455,5 +460,5 @@ export function canPromote(s: GameState, m: Mods, pps?: number): boolean {
   const cost = promotionCost(s, m);
   const need = promotionPps(s, m);
   if (cost === null || need === null || s.res.paraaf < cost || s.formatie > 0) return false;
-  return (pps ?? computeRates(s, m).pps.paraaf) >= need;
+  return (pps ?? computeRates(s, m).basePps) >= need;
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { GENERATORS, GEN_BY_ID } from '../data/generators';
 import { BOSS, CHILDREN, GEN_RANK, IN_LINE, RANKS, phaseOpenedBy } from '../data/hierarchy';
 import { PHASES } from '../data/phases';
-import { buyAmountFor } from '../engine/actions';
+import { buyAmountFor, canStillHire } from '../engine/actions';
 import {
   bossRoom, bossSpan, computeRates, costRes, delegatedTo, directReports, genCost, genVisible, hireBlock, milestoneCount, nextMilestone, promotionCost, promotionPps, canPromote, tenderTime, yourSpan,
   type Mods, type Rates,
@@ -234,7 +234,7 @@ export function Generators({ go }: { go?: (tab: string) => void } = {}) {
 function BestPick({ go }: { go?: (tab: string) => void }) {
   const { s, rates } = useS();
   const pick = uiBest(s, rates);
-  if (RANKS[s.rank + 1] && canPromote(s, rates.mods, rates.pps.paraaf))
+  if (RANKS[s.rank + 1] && canPromote(s, rates.mods, rates.basePps))
     return (
       <div className="best-pick promo">
         <span>
@@ -281,7 +281,7 @@ function RoleStrip({ onCareer, onTree }: { onCareer: () => void; onTree: () => v
   const direct = directReports(s, m);
   const span = yourSpan(s, m);
   const full = direct >= span;
-  const ready = canPromote(s, m, rates.pps.paraaf);
+  const ready = canPromote(s, m, rates.basePps);
   return (
     <div className={`role-strip ${full ? 'full' : ''}`}>
       <div className="rs-main">
@@ -301,7 +301,7 @@ function RoleStrip({ onCareer, onTree }: { onCareer: () => void; onTree: () => v
         )}
       </div>
       {full && <div className="career-hint">{fullAdvice(s, m)}</div>}
-      {full && !ready && RANKS[s.rank + 1] && rates.pps.paraaf < (promotionPps(s, m) ?? 0) && (
+      {full && !ready && !canStillHire(s, m) && RANKS[s.rank + 1] && rates.basePps < (promotionPps(s, m) ?? 0) && (
         <div className="career-hint stuck">
           💡 Je zit vol, maar je organisatie haalt de resultaten-eis voor je volgende functie nog niet. Maak je mensen productiever met
           innovaties uit de{' '}
@@ -329,7 +329,7 @@ export function Career() {
   const parts = directParts(s, m);
   const fullHint = full ? fullAdvice(s, m) : '';
   const need = promotionPps(s, m) ?? 0;
-  const pps = rates.pps.paraaf;
+  const pps = rates.basePps; // zonder tijdelijke boosts
   const ready = canPromote(s, m, pps);
   return (
     <div className={`career ${full ? 'full' : ''}`}>
@@ -371,7 +371,7 @@ export function Career() {
           )}
           <small>{unlockNames.length ? `Je mag dan aannemen: ${unlockNames.join(', ')}` : `+${next.span ?? 0} directe rapportages (en een langere titel)`}</small>
           <div className="promote-reqs">
-            <div className="req-label">{pps >= need ? '✅' : '⬜'} Aantoonbare resultaten: je organisatie maakt {fmt(need, n)} paraafjes/s</div>
+            <div className="req-label">{pps >= need ? '✅' : '⬜'} Aantoonbare resultaten: je organisatie maakt vast {fmt(need, n)} paraafjes/s (boosts tellen niet mee)</div>
             <Bar value={pps} max={need} label={`${fmt(pps, n, true)} / ${fmt(need, n)} per s`} kind={pps >= need ? 'ok' : ''} />
             <div className="req-label">{s.res.paraaf >= cost ? '✅' : '⬜'} Paraafjes voor de sollicitatieprocedure</div>
             <Bar value={s.res.paraaf} max={cost} label={`${fmt(s.res.paraaf, n)} / ${fmt(cost, n)}`} kind={s.res.paraaf >= cost ? 'ok' : ''} />
@@ -503,3 +503,4 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
     </div>
   );
 }
+

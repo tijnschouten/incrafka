@@ -102,7 +102,7 @@ export function App() {
     document.body.className = `phase-${s.phase} ${s.settings.reducedMotion ? 'reduced' : ''} ${s.buffs.some((b) => b.all && b.all < 1) ? 'outage' : ''}`;
   });
 
-  const promoReady = canPromote(s, rates.mods, rates.pps.paraaf);
+  const promoReady = canPromote(s, rates.mods, rates.basePps);
   const bestIsUpg = uiBest(s, rates)?.kind === 'upg';
   const goWerk = (group: string) => {
     const leaves = visible.filter((t) => t.group === group);
@@ -149,7 +149,7 @@ export function App() {
                     <span className="badge count star" title="De beste keuze van dit moment is een innovatie">⭐</span>
                   ) : g.id === 'innovaties' && upgCount > 0 ? (
                     <span className="badge count" title="Innovaties die je nu kunt betalen">{upgCount}</span>
-                  ) : g.id === 'loopbaan' && canPromote(s, rates.mods, rates.pps.paraaf) ? (
+                  ) : g.id === 'loopbaan' && canPromote(s, rates.mods, rates.basePps) ? (
                     <span className="badge count promo" title="Je voldoet aan de functie-eisen">!</span>
                   ) : (
                     leaves.some((t) => !seen.has(t.id)) && <span className="new-dot" title="Nieuw" />

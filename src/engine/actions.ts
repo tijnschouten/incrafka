@@ -1,6 +1,6 @@
 import { EVENT_BY_ID, EVENTS } from '../data/events';
 import { GENERATORS, GEN_BY_ID } from '../data/generators';
-import { RANKS } from '../data/hierarchy';
+import { IN_LINE, RANKS } from '../data/hierarchy';
 import { CHALLENGE_BY_ID, FORMATIE_SECONDS, META_BY_ID, REORG_NAMES } from '../data/prestige';
 import { SKILL_BY_ID, SKILLS } from '../data/skilltree';
 import { FINALE_ID, UPGRADE_BY_ID } from '../data/upgrades';
@@ -503,4 +503,11 @@ export function bezwaar(s: GameState) {
   s.activeChallenge = null;
   resetRun(s);
   notify(s, 'Bezwaar ontvangen. Het wordt in behandeling genomen. Alle productie ×5.', 'info');
+}
+
+/** Kun je nog iemand aannemen die paraafjes maakt (ook een leidinggevende die mensen van je overneemt)? */
+export function canStillHire(s: GameState, m: Mods): boolean {
+  return GENERATORS.some(
+    (g) => IN_LINE.has(g.id) && costRes(g) === 'paraaf' && canBuyGen(s, g.id) && (g.tender === 0 || s.tenderDone[g.id]) && hireRoom(s, g, m) >= 1,
+  );
 }

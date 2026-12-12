@@ -6,6 +6,7 @@
  * - medewerkers die overleg/Kamerbrieven maken: die versterken paraafjes via de grondstof-bonus. We rekenen
  *   uit hoeveel hoger je paraafjes/s ligt als ze een minuut (HORIZON) hebben doorgewerkt; voor overleg
  *   tellen ook de notulen mee die NotaBene ervan maakt;
+ * - post: wat binnenkomt × wat jij (PLAYER_MAIL) en je secretariaat afhandelen × de waarde per stuk;
  * - innovaties: we voeren ze proefsgewijs door en kijken wat er met je paraafjes/s gebeurt, stempels
  *   meegerekend naar jouw stempeltempo.
  * Score = wachttijd tot je het kunt betalen + terugverdientijd. Laagste score wint, ook als je er nog voor
@@ -13,6 +14,7 @@
  */
 import { GENERATORS, GEN_BY_ID } from '../data/generators';
 import { CHILDREN, IN_LINE } from '../data/hierarchy';
+import { MEDIA, mediaLevel } from '../data/inbox';
 import { UPGRADES } from '../data/upgrades';
 import { canBuyGen, upgradeAvailable, upgradeBlocked, upgradeState } from './actions';
 import { bossSpan, computeMods, computeRates, costRes, delegatedTo, genCost, genVisible, hireBlock, hireRoom, upgradeCost, type Mods, type Rates } from './formulas';
@@ -37,22 +39,36 @@ export function clickRate(s: GameState): number {
   return Math.min(4, s.stats.clicks / Math.max(60, s.stats.playTime));
 }
 
-/** Totaal inkomen in paraafjes/s, stempels meegerekend. */
-function income(r: Rates, clicks: number): number {
-  return r.pps.paraaf + r.clickValue * (clicks + r.mods.autoClick);
+/** Hoeveel post handelt een speler zelf af (stuks/s)? Tussen het stempelen door: niet alles. */
+export const PLAYER_MAIL = 0.15;
+
+/** Wat de post oplevert (paraafjes/s): wat er binnenkomt en wat jij plus je secretariaat afhandelen. */
+function mailIncome(st: GameState, r: Rates): number {
+  if (st.formatie > 0 || st.inbox.seq === 0) return 0;
+  const lvl = MEDIA[mediaLevel(st)];
+  const arrival = r.mods.inboxRate / lvl.every;
+  const handled = Math.min(arrival, PLAYER_MAIL + r.mods.inboxAuto);
+  const perItem = Math.max(r.clickValue * 3, r.pps.paraaf * lvl.secs) * r.mods.inboxValue;
+  return handled * perItem;
+}
+
+/** Totaal inkomen in paraafjes/s: medewerkers, stempels en post. */
+function income(st: GameState, r: Rates, clicks: number): number {
+  return r.pps.paraaf + r.clickValue * (clicks + r.mods.autoClick) + mailIncome(st, r);
 }
 
 /** Δpps als deze grondstoffen een minuut extra opbrengen (overleg, notulen, Kamerbrieven). */
 function resourceGain(s: GameState, m: Mods, base: number, extra: Partial<Record<ResId, number>>, clicks: number): number {
   const resRun = { ...s.resRun };
   for (const k in extra) resRun[k as ResId] += extra[k as ResId]! * HORIZON;
-  return income(computeRates({ ...s, resRun } as GameState, m), clicks) - base;
+  const st = { ...s, resRun } as GameState;
+  return income(st, computeRates(st, m), clicks) - base;
 }
 
 export function evaluateOptions(s: GameState, rates: Rates, opts: { clicks?: number; includeUnaffordable?: boolean; gensOnly?: boolean } = {}): Option[] {
   const m = rates.mods;
   const clicks = opts.clicks ?? clickRate(s);
-  const base = income(rates, clicks);
+  const base = income(s, rates, clicks);
   const out: Option[] = [];
   // total: alles wat de keuze kost (incl. collega's om nieuwe ruimte te vullen); price: wat je nu betaalt
   const push = (kind: Option['kind'], id: string, total: number, dpps: number, price = total) => {
@@ -74,7 +90,7 @@ export function evaluateOptions(s: GameState, rates: Rates, opts: { clicks?: num
     }
     const sim = { ...s, gens: simGens } as GameState;
     const after = computeRates(sim, m);
-    let dpps = income(after, clicks) - base;
+    let dpps = income(sim, after, clicks) - base;
     if (g.produces !== 'paraaf' && g.produces !== 'archief') {
       const d = after.pps[g.produces] - rates.pps[g.produces];
       const extra: Partial<Record<ResId, number>> = { [g.produces]: d };
@@ -92,7 +108,7 @@ export function evaluateOptions(s: GameState, rates: Rates, opts: { clicks?: num
     const sim = { ...s, upgrades: { ...s.upgrades, [u.id]: true } } as GameState;
     const mm = computeMods(sim);
     const after = computeRates(sim, mm);
-    let dpps = income(after, clicks) - base;
+    let dpps = income(sim, after, clicks) - base;
     // Innovaties die overleg/Kamerbrieven versnellen: effect na een minuut.
     const extra: Partial<Record<ResId, number>> = {};
     for (const r of ['overleg', 'notulen', 'kamerbrief'] as const) {
@@ -111,7 +127,7 @@ export function evaluateOptions(s: GameState, rates: Rates, opts: { clicks?: num
         if (extraRoom < 1) continue;
         const owned = s.gens[g.id] ?? 0;
         const filled = { ...sim, gens: { ...sim.gens, [g.id]: owned + extraRoom } } as GameState;
-        const d = income(computeRates(filled, mm), clicks) - base;
+        const d = income(filled, computeRates(filled, mm), clicks) - base;
         const fillCost = genCost(g, owned, extraRoom, mm);
         if (d > 0 && (!bestFill || fillCost / d < bestFill.cost / bestFill.dpps)) bestFill = { dpps: d, cost: fillCost };
       }
@@ -126,7 +142,7 @@ export function evaluateOptions(s: GameState, rates: Rates, opts: { clicks?: num
       const yc = upgradeCost(y, mm);
       if (!yc.paraaf || Object.keys(yc).some((k) => k !== 'paraaf')) continue;
       const both = { ...sim, upgrades: { ...sim.upgrades, [y.id]: true } } as GameState;
-      const d2 = income(computeRates(both, computeMods(both)), clicks) - base;
+      const d2 = income(both, computeRates(both, computeMods(both)), clicks) - base;
       if (d2 > 0 && (cost + yc.paraaf) / d2 < cost / Math.max(1e-9, dpps)) {
         dpps = d2;
         cost += yc.paraaf;

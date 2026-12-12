@@ -91,7 +91,7 @@ export function Doelen() {
       reward: phaseOpenedBy(s.rank + 1)
         ? `Mandaat voor fase ${phaseOpenedBy(s.rank + 1)}: ${PHASES[phaseOpenedBy(s.rank + 1)! - 1].name}`
         : unlocks.length ? `Je mag ${unlocks.join(' en ')} aannemen` : `+${nextRank.span ?? 0} directe rapportages`,
-      value: rates.pps.paraaf, max: need, text: `📈 ${fmtShort(rates.pps.paraaf, n)} / ${fmtShort(need, n)} per s`,
+      value: rates.basePps, max: need, text: `📈 ${fmtShort(rates.basePps, n)} / ${fmtShort(need, n)} per s`,
       extra: { value: s.res.paraaf, max: pc, text: `✍️ ${fmtShort(s.res.paraaf, n)} / ${fmtShort(pc, n)}` },
     };
     if (full || phaseOpenedBy(s.rank + 1)) goals.unshift(goal);

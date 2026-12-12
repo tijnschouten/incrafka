@@ -84,10 +84,11 @@ function ProductionMeter() {
   const past = history.length > 12 ? history[history.length - 13].pps : history[0]?.pps;
   const trend = past && past > 0 ? (rates.pps.paraaf / past - 1) * 100 : null;
   const need = promotionPps(s, rates.mods);
-  const ok = need !== null && rates.pps.paraaf >= need;
+  const ok = need !== null && rates.basePps >= need;
+  const boosted = rates.pps.paraaf > rates.basePps * 1.05;
   if (s.resLife.paraaf < 20) return null;
   return (
-    <div className={`prod ${ok ? 'ok' : ''}`} title="Productie van je organisatie in paraafjes per seconde. Hier stuur je op: innovaties en een goed gevulde organisatie maken dit getal groter.">
+    <div className={`prod ${ok ? 'ok' : ''}`} title="Productie van je organisatie in paraafjes per seconde. Hier stuur je op: innovaties en een goed gevulde organisatie maken dit getal groter. Voor de functie-eis telt je vaste productie, zonder tijdelijke boosts.">
       <span className="prod-label">📈 Productie</span>
       <span className="prod-val">
         {fmtShort(pps, n, true)}<small>/s</small>
@@ -99,7 +100,9 @@ function ProductionMeter() {
       </span>
       {need !== null && (
         <span className="prod-goal">
-          {ok ? (canPromote(s, rates.mods, rates.pps.paraaf) ? '✅ genoeg voor promotie' : '✅ eis gehaald, nog sparen') : `doel promotie: ${fmtShort(need, n)}/s`}
+          {ok
+            ? canPromote(s, rates.mods, rates.basePps) ? '✅ genoeg voor promotie' : '✅ eis gehaald, nog sparen'
+            : boosted ? `boost telt niet: vast ${fmtShort(rates.basePps, n)} / ${fmtShort(need, n)}/s` : `doel promotie: ${fmtShort(need, n)}/s`}
         </span>
       )}
     </div>

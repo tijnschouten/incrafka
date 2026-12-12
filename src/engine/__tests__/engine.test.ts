@@ -5,9 +5,10 @@ import { UPGRADES, UPGRADE_BY_ID } from '../../data/upgrades';
 import {
   handleMail, promote, spawnMail, tickInbox, delegateHires, canBuyGen, buyGen, buySkill, buyUpgrade, upgradeAvailable, upgradeState, kabinetswissel, reorganize, respec, stamp, startTender,
 } from '../actions';
-import { computeMods, computeRates, delegatedTo, directReports, hireRoom, yourSpan, genCost, maxAffordable, milestoneCount, reorgGain } from '../formulas';
+import { computeMods, computeRates, delegatedTo, directReports, hireRoom, yourSpan, genCost, maxAffordable, milestoneCount, reorgGain, promotionPps, canPromote } from '../formulas';
 import { fmt } from '../format';
 import { evaluateOptions } from '../advice';
+import { canStillHire } from '../actions';
 import { deserialize, exportSave, importSave, serialize } from '../save';
 import { initialState } from '../state';
 import { tick } from '../tick';
@@ -248,6 +249,30 @@ describe('bureaus en postvak', () => {
     for (const u of UPGRADES) for (const r of u.requires ?? []) expect(UPGRADE_BY_ID[r], `${u.id} → ${r}`).toBeDefined();
     const branches = new Set(UPGRADES.filter((u) => u.branch).map((u) => u.branch));
     for (const b of branches) expect(UPGRADES.some((u) => u.branch === b && !u.requires?.length), b).toBe(true);
+  });
+  it('vol zitten is niet vastzitten: een leidinggevende kan nog mensen van je overnemen', () => {
+    const s = initialState();
+    s.rank = 3; // Coördinerend Strategisch Senior Beleidsmedewerker (screenshot)
+    s.gens = { stagiair: 42, junior: 13, nietmachine: 9, senior: 5 };
+    s.res.paraaf = s.resRun.paraaf = s.resLife.paraaf = 5e5;
+    for (const id of ['stagiair', 'junior', 'nietmachine', 'senior']) s.tenderDone[id] = true;
+    const m = computeMods(s);
+    expect(directReports(s, m)).toBeGreaterThanOrEqual(yourSpan(s, m)); // je zit vol
+    expect(canStillHire(s, m)).toBe(true);
+  });
+  it('een tijdelijke boost telt niet mee voor de functie-eis', () => {
+    const s = initialState();
+    s.gens.stagiair = 10;
+    s.res.paraaf = s.resRun.paraaf = 1e6;
+    const m = computeMods(s);
+    const need = promotionPps(s, m)!;
+    const base = computeRates(s, m).basePps;
+    expect(base).toBeLessThan(need);
+    s.buffs.push({ id: 'kv', label: 'Kamervraag', left: 30, total: 30, all: (need / base) * 3 });
+    const r = computeRates(s, m);
+    expect(r.pps.paraaf).toBeGreaterThan(need);
+    expect(r.basePps).toBeCloseTo(base);
+    expect(canPromote(s, m)).toBe(false);
   });
   it('advies: een innovatie die de weg opent naar een sterke stap krijgt die waarde mee', () => {
     const s = initialState();
