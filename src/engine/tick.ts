@@ -1,13 +1,12 @@
 import { ACHIEVEMENTS } from '../data/achievements';
 import { GENERATORS } from '../data/generators';
 import { PHASES, phaseFor } from '../data/phases';
-import { phaseOpenedBy } from '../data/hierarchy';
 import { CHALLENGE_BY_ID } from '../data/prestige';
-import { FINALE_ID, TOOL_LINES, UPGRADES, UPGRADE_BY_ID } from '../data/upgrades';
+import { TOOL_LINES, UPGRADE_BY_ID } from '../data/upgrades';
 import {
-  applyStartBoost, buyGen, delegateHires, promote, setIncomePps, tickInbox, buyUpgrade, expireEvent, gain, reorganize, spawnEvent, startTender, upgradeAvailable, upgradeBlocked,
+  applyStartBoost, canBuyGen, delegateHires, setIncomePps, tickInbox, expireEvent, gain, reorganize, spawnEvent, startTender,
 } from './actions';
-import { canAfford, computeMods, costRes, floorsNeeded, promotionCost, computeRates, genCost, genVisible, reorgGain, upgradeCost, type Rates } from './formulas';
+import { computeMods, costRes, floorsNeeded, computeRates, genCost, genVisible, hireRoom, maxAffordable, reorgGain, type Mods, type Rates } from './formulas';
 import { notify } from './state';
 import type { GameState } from './types';
 import { RES_IDS } from './types';
@@ -18,6 +17,8 @@ export interface TickOptions {
 }
 
 let slowAcc = 0;
+/** Budget van het Vliegwiel, als deel van je productie (extra, gaat niet van jouw paraafjes af). */
+export const VLIEGWIEL_SHARE = 0.25;
 
 /** Eén simulatiestap van dt seconden. Muteert de state. */
 export function tick(s: GameState, dt: number, opts: TickOptions = {}): Rates {
@@ -104,13 +105,14 @@ export function tick(s: GameState, dt: number, opts: TickOptions = {}): Rates {
   // Langzamere checks (~2× per seconde)
   slowAcc += dt;
   if (slowAcc >= 0.5 || opts.offline) {
+    const elapsed = slowAcc;
     slowAcc = 0;
-    slowChecks(s, rates);
+    slowChecks(s, rates, elapsed);
   }
   return rates;
 }
 
-function slowChecks(s: GameState, rates: Rates) {
+function slowChecks(s: GameState, rates: Rates, elapsed = 0.5) {
   const m = rates.mods;
 
   // Uitdaging voltooid?
@@ -128,38 +130,13 @@ function slowChecks(s: GameState, rates: Rates) {
     for (const g of GENERATORS) if (g.tender > 0 && !s.tenderDone[g.id] && genVisible(s, g)) startTender(s, g.id, m);
   }
 
-  // Automatisch innovaties kopen (goedkoopste eerst; finale nooit automatisch)
-  if (m.autobuyUpgrades && s.settings.autobuyUpgrades) {
-    for (const u of UPGRADES) {
-      if (u.id === FINALE_ID) continue;
-      if (!upgradeAvailable(s, u) || upgradeBlocked(s, u)) continue;
-      if (canAfford(s, upgradeCost(u, m))) buyUpgrade(s, u.id, m);
-    }
-  }
-
   // Leidinggevenden nemen zelf aan zodra jij drie lagen hoger zit
   delegateHires(s, m, 0.5, rates.pps.paraaf);
 
-  // Automatisch medewerkers: duurste eerst, max 10% van het budget per type
-  if (m.autobuyGens && s.settings.autobuyGens) {
-    for (let i = GENERATORS.length - 1; i >= 0; i--) {
-      const g = GENERATORS[i];
-      if (!genVisible(s, g) || (g.tender > 0 && !s.tenderDone[g.id])) continue;
-      const owned = s.gens[g.id] ?? 0;
-      let n = 0;
-      const budget = s.res[costRes(g)] * 0.5;
-      while (genCost(g, owned, n + 1, m) <= budget && n < 1000) n++;
-      if (n > 0) buyGen(s, g.id, m, n);
-    }
-  }
-
-  // Automatisch verdiepingen bijbouwen als de bureaus (bijna) vol zitten
-  // Automatisch doorgroeien (hoort bij de automatische personeelsplanning)
-  if (m.autobuyGens && s.settings.autobuyGens) {
-    let guard = 0;
-    // Nooit automatisch door een fase-poort: het mandaat voor een nieuwe fase kies je zelf.
-    while (!phaseOpenedBy(s.rank + 1) && (promotionCost(s, m) ?? Infinity) <= s.res.paraaf * 0.5 && guard++ < 20) promote(s, m);
-  }
+  // Vliegwiel werft zelf medewerkers, van een eigen budget (extra, gratis): jouw paraafjes blijven van jou.
+  // Innovaties en promoties gaan nooit automatisch: dat zijn jouw keuzes.
+  if (m.autobuyGens && s.settings.autobuyGens && s.formatie <= 0) vliegwielHires(s, m, rates, elapsed);
+  else s.autoBudget = 0;
 
   // Automatisch reorganiseren
   if (m.autoReorg && s.settings.autoReorg && !s.activeChallenge && reorgGain(s, m) >= s.settings.autoReorgAt) {
@@ -184,4 +161,26 @@ export function applyOffline(s: GameState, seconds: number): number {
   const dt = capped / steps;
   for (let i = 0; i < steps; i++) tick(s, dt, { offline: true });
   return capped;
+}
+
+/** Vliegwiel neemt zelf aan in de lagen die jij beheert (gratis, uit het eigen Vliegwiel-budget). */
+function vliegwielHires(s: GameState, m: Mods, rates: Rates, elapsed: number) {
+  const pps = Math.max(0, rates.pps.paraaf);
+  const todo = GENERATORS.filter(
+    (g) => costRes(g) === 'paraaf' && canBuyGen(s, g.id) && hireRoom(s, g, m) >= 1 && (g.tender === 0 || s.tenderDone[g.id]),
+  );
+  if (!todo.length) {
+    s.autoBudget = 0;
+    return;
+  }
+  s.autoBudget = Math.min(s.autoBudget + VLIEGWIEL_SHARE * pps * elapsed, pps * 120);
+  const share = s.autoBudget / todo.length;
+  for (const g of todo) {
+    const owned = s.gens[g.id] ?? 0;
+    const room = hireRoom(s, g, m);
+    const n = Math.min(room === Infinity ? 1000 : room, maxAffordable(g, owned, share, m));
+    if (n <= 0) continue;
+    s.autoBudget -= genCost(g, owned, n, m);
+    s.gens[g.id] = owned + n;
+  }
 }

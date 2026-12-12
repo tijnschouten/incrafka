@@ -4,13 +4,15 @@ import { BOSS, CHILDREN, GEN_RANK, IN_LINE, RANKS, phaseOpenedBy } from '../data
 import { PHASES } from '../data/phases';
 import { buyAmountFor } from '../engine/actions';
 import {
-  bossRoom, bossSpan, computeRates, costRes, delegatedTo, directReports, genCost, genVisible, hireBlock, milestoneCount, nextMilestone, promotionCost, tenderTime, yourSpan,
+  bossRoom, bossSpan, computeRates, costRes, delegatedTo, directReports, genCost, genVisible, hireBlock, milestoneCount, nextMilestone, promotionCost, promotionPps, canPromote, tenderTime, yourSpan,
   type Mods, type Rates,
 } from '../engine/formulas';
 import { fmt, fmtTime } from '../engine/format';
 import type { GameState, GeneratorDef } from '../engine/types';
 import { actions } from '../store';
-import { QuickUpgrades } from './Upgrades';
+import { UpgradeHint } from './Upgrades';
+import { UPGRADE_BY_ID } from '../data/upgrades';
+import { uiBest } from '../engine/advice';
 import { Amount, Bar, CostView, Panel, RES_META, useS } from './common';
 
 
@@ -164,7 +166,7 @@ function advise(s: GameState, rates: Rates, m: Mods, list: GeneratorDef[]): Advi
   return { gain, best };
 }
 
-export function Generators({ onMoreUpgrades }: { onMoreUpgrades?: () => void } = {}) {
+export function Generators({ go }: { go?: (tab: string) => void } = {}) {
   const { s, rates } = useS();
   const m = rates.mods;
   const n = s.settings.notation;
@@ -180,16 +182,15 @@ export function Generators({ onMoreUpgrades }: { onMoreUpgrades?: () => void } =
 
   return (
     <Panel title="Medewerkers">
-      <Career />
-      <QuickUpgrades onMore={onMoreUpgrades ?? (() => {})} />
+      <RoleStrip onCareer={() => go?.('doorgroeien')} onTree={() => go?.('innovaties')} />
+      <UpgradeHint onOpen={() => go?.('innovaties')} onTools={() => go?.('tools')} />
       <Organogram />
-      <p className="best-explain">
-        ⭐ <b>Beste koop</b>: van wat je nú kunt betalen, levert deze collega het meest op.
-      </p>
+      <BestPick go={go} />
       {phases.map((p) => {
         const gens = visible.filter((g) => g.phase === p);
         const total = gens.reduce((a, g) => a + (g.produces === 'paraaf' ? rates.genProd[g.id] ?? 0 : 0), 0);
-        const hasBest = gens.some((g) => g.id === advice.best);
+        const pick = uiBest(s, rates);
+        const hasBest = pick?.kind === 'gen' && gens.some((g) => g.id === pick.id);
         return (
           <div key={p} className="gen-group">
             <button className="gen-group-head" onClick={() => setOpen({ ...open, [p]: !isOpen(p) })} aria-expanded={isOpen(p)}>
@@ -229,8 +230,92 @@ export function Generators({ onMoreUpgrades }: { onMoreUpgrades?: () => void } =
   );
 }
 
-/** Jouw eigen functie, je directe rapportages en de volgende promotie. */
-function Career() {
+/** De beste keuze van dit moment: personeel of een innovatie, eventueel om voor te sparen. */
+function BestPick({ go }: { go?: (tab: string) => void }) {
+  const { s, rates } = useS();
+  const pick = uiBest(s, rates);
+  if (RANKS[s.rank + 1] && canPromote(s, rates.mods, rates.pps.paraaf))
+    return (
+      <div className="best-pick promo">
+        <span>
+          ⭐ <b>Beste keuze nu</b>: doorgroeien naar <b>{RANKS[s.rank + 1].name}</b>. Je voldoet aan de functie-eisen.
+        </span>
+        <button className="link" onClick={() => go?.('doorgroeien')}>
+          naar Loopbaan →
+        </button>
+      </div>
+    );
+  const explain = 'Vergelijkt personeel én innovaties: wat verdient zich het snelst terug, inclusief de tijd die je nog moet sparen. Overleg en Kamerbrieven tellen mee via de bonus die ze na een minuut op je paraafjes geven.';
+  if (!pick) return <p className="best-explain" title={explain}>⭐ <b>Beste keuze</b>: niets dat zich nu snel terugverdient. Kijk of je kunt doorgroeien.</p>;
+  const name = pick.kind === 'gen' ? GEN_BY_ID[pick.id].name : UPGRADE_BY_ID[pick.id].name;
+  const pct = pick.gainPct >= 10 ? Math.round(pick.gainPct) : pick.gainPct.toFixed(1);
+  return (
+    <div className={`best-pick ${pick.kind}`} title={explain}>
+      <span>
+        ⭐ <b>Beste keuze nu</b>: {pick.kind === 'upg' ? 'innovatie ' : ''}
+        <b>{name}</b> <span className="bp-gain">+{pct}% inkomen</span>
+        {pick.wait > 0 && <span className="bp-wait"> · nog ~{fmtTime(pick.wait)} sparen</span>}
+      </span>
+      {pick.kind === 'upg' && (
+        <button className="link" onClick={() => go?.(`innovaties`)}>
+          naar de Innovatieboom →
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Concreet advies als je vol zit: welke leidinggevende neemt het meest van je over? */
+function fullAdvice(s: GameState, m: Mods): string {
+  const direct = directReports(s, m);
+  const helper = GENERATORS.find((g) => CHILDREN[g.id] && rankAllowsId(s, g.id) && hireBlock(s, g, m) === null && directReports(s, m, g.id, 1) < direct);
+  if (helper) return `Je zit vol. Neem een ${lower(helper)} aan: die neemt mensen van je over.`;
+  if (RANKS[s.rank + 1]) return 'Je zit vol, en je leidinggevenden ook. Groei door: dan mag je een laag hoger aannemen.';
+  return 'Je zit vol.';
+}
+
+/** Compact bovenaan Medewerkers: wie je bent en hoe vol je zit. Doorgroeien staat onder Loopbaan. */
+function RoleStrip({ onCareer, onTree }: { onCareer: () => void; onTree: () => void }) {
+  const { s, rates } = useS();
+  const m = rates.mods;
+  const direct = directReports(s, m);
+  const span = yourSpan(s, m);
+  const full = direct >= span;
+  const ready = canPromote(s, m, rates.pps.paraaf);
+  return (
+    <div className={`role-strip ${full ? 'full' : ''}`}>
+      <div className="rs-main">
+        <span className="rs-title">👤 {RANKS[s.rank].name}</span>
+        <span className="rs-span">
+          Direct aan jou: <b>{direct}</b>/{span}
+          <span className="span-dots" aria-hidden>
+            {Array.from({ length: Math.min(span, 30) }, (_, i) => (
+              <span key={i} className={i < direct ? 'on' : ''} />
+            ))}
+          </span>
+        </span>
+        {RANKS[s.rank + 1] && (
+          <button className={`link rs-career ${ready ? 'ready' : ''}`} onClick={onCareer}>
+            {ready ? '📈 Je kunt doorgroeien →' : '📈 Loopbaan →'}
+          </button>
+        )}
+      </div>
+      {full && <div className="career-hint">{fullAdvice(s, m)}</div>}
+      {full && !ready && RANKS[s.rank + 1] && rates.pps.paraaf < (promotionPps(s, m) ?? 0) && (
+        <div className="career-hint stuck">
+          💡 Je zit vol, maar je organisatie haalt de resultaten-eis voor je volgende functie nog niet. Maak je mensen productiever met
+          innovaties uit de{' '}
+          <button className="link" onClick={onTree}>
+            Innovatieboom →
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Jouw eigen functie, je directe rapportages en de volgende promotie (tab Loopbaan → Doorgroeien). */
+export function Career() {
   const { s, rates } = useS();
   const m = rates.mods;
   const n = s.settings.notation;
@@ -242,13 +327,10 @@ function Career() {
   const full = direct >= span;
   const unlockNames = next ? next.unlocks.map((id) => GEN_BY_ID[id]?.name).filter(Boolean) : [];
   const parts = directParts(s, m);
-  // Concreet advies als je vol zit: welke leidinggevende neemt het meest van je over?
-  let fullHint = 'Je zit vol. Groei door voor meer ruimte.';
-  if (full) {
-    const helper = GENERATORS.find((g) => CHILDREN[g.id] && rankAllowsId(s, g.id) && hireBlock(s, g, m) === null && directReports(s, m, g.id, 1) < direct);
-    if (helper) fullHint = `Je zit vol. Neem een ${lower(helper)} aan: die neemt mensen van je over.`;
-    else if (next) fullHint = 'Je zit vol, en je leidinggevenden ook. Groei door: dan mag je een laag hoger aannemen.';
-  }
+  const fullHint = full ? fullAdvice(s, m) : '';
+  const need = promotionPps(s, m) ?? 0;
+  const pps = rates.pps.paraaf;
+  const ready = canPromote(s, m, pps);
   return (
     <div className={`career ${full ? 'full' : ''}`}>
       <div className="career-me">
@@ -281,15 +363,24 @@ function Career() {
         </div>
       </div>
       {next && cost !== null ? (
-        <button className={`btn promote-btn ${s.res.paraaf >= cost ? 'ready' : ''}`} disabled={s.res.paraaf < cost || s.formatie > 0} onClick={() => actions.promote()}>
-          <span className="promote-head">📈 Doorgroeien naar</span>
-          <span className="promote-name">{next.name}</span>
+        <div className="promote-box">
+          <div className="promote-head">📈 Volgende functie</div>
+          <div className="promote-name">{next.name}</div>
           {phaseOpenedBy(s.rank + 1) && (
             <span className="promote-phase">🚪 Mandaat voor fase {phaseOpenedBy(s.rank + 1)}: {PHASES[phaseOpenedBy(s.rank + 1)! - 1].name}</span>
           )}
           <small>{unlockNames.length ? `Je mag dan aannemen: ${unlockNames.join(', ')}` : `+${next.span ?? 0} directe rapportages (en een langere titel)`}</small>
-          <span className="promote-cost">✍️ {fmt(cost, n)}</span>
-        </button>
+          <div className="promote-reqs">
+            <div className="req-label">{pps >= need ? '✅' : '⬜'} Aantoonbare resultaten: je organisatie maakt {fmt(need, n)} paraafjes/s</div>
+            <Bar value={pps} max={need} label={`${fmt(pps, n, true)} / ${fmt(need, n)} per s`} kind={pps >= need ? 'ok' : ''} />
+            <div className="req-label">{s.res.paraaf >= cost ? '✅' : '⬜'} Paraafjes voor de sollicitatieprocedure</div>
+            <Bar value={s.res.paraaf} max={cost} label={`${fmt(s.res.paraaf, n)} / ${fmt(cost, n)}`} kind={s.res.paraaf >= cost ? 'ok' : ''} />
+          </div>
+          <button className={`btn promote-btn ${ready ? 'ready' : ''}`} disabled={!ready} onClick={() => actions.promote()}>
+            {ready ? 'Doorgroeien!' : pps < need ? 'Nog niet: eerst meer resultaten' : 'Nog niet: sparen'}
+          </button>
+          {pps < need && <p className="hint">Resultaten haal je met innovaties uit de Innovatieboom en een goed gevulde organisatie.</p>}
+        </div>
       ) : (
         <div className="career-top">🏆 Hoger kan niet. Dachten we.</div>
       )}
@@ -315,7 +406,8 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
   const block = hireBlock(s, g, m);
   const d1 = advice.gain[g.id] ?? 0;
   const pct = rates.pps[g.produces] > 0 ? (d1 / rates.pps[g.produces]) * 100 : 0;
-  const isBest = advice.best === g.id;
+  const pick = uiBest(s, rates);
+  const isBest = pick?.kind === 'gen' && pick.id === g.id;
   const kids = CHILDREN[g.id];
   const boss = BOSS[g.id];
   // Hoeveel mensen gaan er van jou naar deze nieuwe leidinggevende?

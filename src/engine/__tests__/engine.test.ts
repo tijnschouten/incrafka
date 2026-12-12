@@ -3,10 +3,11 @@ import { GEN_BY_ID } from '../../data/generators';
 import { SKILLS } from '../../data/skilltree';
 import { UPGRADES, UPGRADE_BY_ID } from '../../data/upgrades';
 import {
-  handleMail, promote, spawnMail, tickInbox, delegateHires, canBuyGen, buyGen, buySkill, buyUpgrade, upgradeAvailable, kabinetswissel, reorganize, respec, stamp, startTender,
+  handleMail, promote, spawnMail, tickInbox, delegateHires, canBuyGen, buyGen, buySkill, buyUpgrade, upgradeAvailable, upgradeState, kabinetswissel, reorganize, respec, stamp, startTender,
 } from '../actions';
 import { computeMods, computeRates, delegatedTo, directReports, hireRoom, yourSpan, genCost, maxAffordable, milestoneCount, reorgGain } from '../formulas';
 import { fmt } from '../format';
+import { evaluateOptions } from '../advice';
 import { deserialize, exportSave, importSave, serialize } from '../save';
 import { initialState } from '../state';
 import { tick } from '../tick';
@@ -105,6 +106,7 @@ describe('bureaus en postvak', () => {
     s.res.paraaf = s.resRun.paraaf = 1e9;
     s.phase = 1;
     s.tenderDone.senior = true;
+    s.gens.multiversum = 1; // ruim voldoende resultaten voor de functie-eisen
     const m = computeMods(s);
     expect(buyGen(s, 'senior', m, 1)).toBe(0);
     expect(promote(s, m)).toBe(true);
@@ -192,26 +194,83 @@ describe('bureaus en postvak', () => {
     s.activeChallenge = 'c_vendorlock';
     expect(computeRates(s).cut).toBeCloseTo(0.6, 6);
   });
-  it('automatisch doorgroeien stopt voor een fase-poort', () => {
+  it('doorgroeien en innovaties gaan nooit automatisch, ook niet met Vliegwiel of Snel Bouwen', () => {
     const s = initialState();
-    s.upgrades.t_vliegwiel_2 = true; // bouwt zelf medewerkers (automatisch aannemen + doorgroeien)
+    s.upgrades.t_vliegwiel_2 = true;
+    s.skills.i3b = true;
     s.settings.autobuyGens = true;
-    s.rank = 11;
-    s.phase = 3;
-    s.res.paraaf = s.resRun.paraaf = 1e20;
-    for (let i = 0; i < 10; i++) tick(s, 0.5, { rand: () => 0.99 });
-    expect(s.rank).toBe(13); // 14 (Opperambtenaar) opent fase 4: dat doe je zelf
-    expect(s.phase).toBe(3);
-  });
-  it('na een reorganisatie met Snel Bouwen schiet je niet vanzelf door fase 1 heen', () => {
-    const s = initialState();
-    s.reorgs = 3;
-    s.skills.i3b = true; // automatisch aannemen vanaf de start
-    s.settings.autobuyGens = true;
+    s.gens.multiversum = 1; // ruim voldoende resultaten voor de functie-eisen
     s.res.paraaf = s.resRun.paraaf = 1e15;
     for (let i = 0; i < 10; i++) tick(s, 0.5, { rand: () => 0.99 });
-    expect(s.rank).toBe(2); // rang 3 opent fase 2: die klik doe je zelf
-    expect(s.phase).toBe(1);
+    expect(s.rank).toBe(0);
+    expect(s.upgrades.i_koffie).toBeUndefined();
+  });
+  it('Vliegwiel werft zelf aan zonder jouw paraafjes te gebruiken', () => {
+    const s = initialState();
+    s.upgrades.t_vliegwiel_2 = true;
+    s.settings.autobuyGens = true;
+    s.gens.junior = 1;
+    s.gens.stagiair = 2;
+    s.gens.multiversum = 1; // productie, dus een Vliegwiel-budget
+    s.res.paraaf = s.resRun.paraaf = 1e6;
+    const before = s.res.paraaf;
+    const people = () => (s.gens.junior ?? 0) + (s.gens.stagiair ?? 0);
+    const n0 = people();
+    for (let i = 0; i < 40; i++) tick(s, 0.5, { rand: () => 0.99 });
+    expect(people()).toBeGreaterThan(n0);
+    expect(s.res.paraaf).toBeGreaterThanOrEqual(before); // alleen inkomsten erbij, niets afgeschreven
+  });
+  it('doorgroeien vraagt aantoonbare resultaten, niet alleen paraafjes', () => {
+    const s = initialState();
+    s.res.paraaf = s.resRun.paraaf = 1e9;
+    expect(promote(s, computeMods(s))).toBe(false); // geen productie
+    s.gens.stagiair = 5;
+    s.gens.junior = 5;
+    const m = computeMods(s);
+    m.all = 100;
+    expect(promote(s, m)).toBe(true);
+    expect(s.rank).toBe(1);
+  });
+  it('innovatieboom: je ziet een innovatie pas als je een vereiste hebt', () => {
+    const s = initialState();
+    const ex = UPGRADE_BY_ID.i_excel; // vereist Postvakje IN/UIT én Doorslagpapier
+    expect(upgradeState(s, ex)).toBe('hidden');
+    s.upgrades.i_postvak = true;
+    expect(upgradeState(s, ex)).toBe('teaser');
+    s.upgrades.k_doorslag = true;
+    expect(upgradeState(s, ex)).toBe('available');
+    // Functie-eis: Stempel met Dubbele Ontgrendeling vraagt rang 2
+    expect(upgradeState(s, UPGRADE_BY_ID.k_dubbel)).toBe('locked');
+    s.rank = 2;
+    expect(upgradeState(s, UPGRADE_BY_ID.k_dubbel)).toBe('available');
+  });
+  it('innovatieboom: elke vereiste bestaat en elke tak heeft een startpunt', () => {
+    for (const u of UPGRADES) for (const r of u.requires ?? []) expect(UPGRADE_BY_ID[r], `${u.id} → ${r}`).toBeDefined();
+    const branches = new Set(UPGRADES.filter((u) => u.branch).map((u) => u.branch));
+    for (const b of branches) expect(UPGRADES.some((u) => u.branch === b && !u.requires?.length), b).toBe(true);
+  });
+  it('advies: een innovatie die de weg opent naar een sterke stap krijgt die waarde mee', () => {
+    const s = initialState();
+    s.gens.stagiair = 10;
+    s.gens.junior = 3;
+    s.upgrades.i_koffie = true;
+    s.upgrades.i_flexplek = true;
+    s.res.paraaf = s.resRun.paraaf = 1e6;
+    const opts = evaluateOptions(s, computeRates(s), { clicks: 0 });
+    const brievenbus = opts.find((o) => o.id === 'p_1');
+    expect(brievenbus).toBeDefined(); // zelf geen productie, maar opent Postvakje IN/UIT (×2)
+    expect(brievenbus!.gainPct).toBeGreaterThan(50);
+  });
+  it('advies: meer begeleidingsruimte telt mee als je vol zit', () => {
+    const s = initialState();
+    s.rank = 1;
+    s.gens.junior = 5;
+    s.gens.stagiair = 20;
+    s.res.paraaf = s.resRun.paraaf = 1e6;
+    const m = computeMods(s);
+    expect(directReports(s, m)).toBe(yourSpan(s, m));
+    const opt = evaluateOptions(s, computeRates(s), { clicks: 0 }).find((o) => o.id === 'o_assistent');
+    expect(opt?.dpps).toBeGreaterThan(0);
   });
   it('werkflow verhoogt de stempelwaarde bij snel stempelen', () => {
     const s = initialState();

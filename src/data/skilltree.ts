@@ -31,14 +31,14 @@ export const SKILLS: SkillNode[] = [
   { id: 'u2', branch: 'uitvoering', name: 'Inkt op Rijksniveau', desc: 'Stempels leveren extra 2% van paraafjes/s.', cost: 5, requires: ['u1'], effects: [{ t: 'clickPps', pct: 0.02 }], x: X.uitvoering, y: Y[2] },
   { id: 'u3a', branch: 'uitvoering', name: 'Lopende Band', desc: 'Fase 1- en 2-medewerkers 5×.', cost: 15, requires: ['u2'], excludes: ['u3b'], effects: [{ t: 'phaseGen', phase: 1, x: 5 }, { t: 'phaseGen', phase: 2, x: 5 }], x: X.uitvoering - P, y: Y[3] },
   { id: 'u3b', branch: 'uitvoering', name: 'Maatwerk', desc: 'Stempels 10×. Kantlijn-AI +10 stempels/s.', cost: 15, requires: ['u2'], excludes: ['u3a'], effects: [{ t: 'click', x: 10 }, { t: 'autoClick', perSec: 10 }], x: X.uitvoering + P, y: Y[3] },
-  { id: 'u4', branch: 'uitvoering', name: 'Formulier in Zevenvoud', desc: 'Mijlpalen ×2,5 i.p.v. ×2. Formulierbonus 7×.', cost: 50, requires: ['u3a|u3b'], effects: [{ t: 'milestone', add: 0.5 }, { t: 'formBonus', x: 7 }], x: X.uitvoering, y: Y[4] },
+  { id: 'u4', branch: 'uitvoering', name: 'Formulier in Zevenvoud', desc: 'Mijlpalen ×2 i.p.v. ×1,5. Formulierbonus 7×.', cost: 50, requires: ['u3a|u3b'], effects: [{ t: 'milestone', add: 0.5 }, { t: 'formBonus', x: 7 }], x: X.uitvoering, y: Y[4] },
   { id: 'u5', branch: 'uitvoering', name: 'Uitvoeringstoets Totaal', desc: 'Alle productie 5×.', cost: 200, requires: ['u4'], effects: [{ t: 'all', x: 5 }], x: X.uitvoering, y: Y[5] },
 
   // Informatievoorziening
   { id: 'i1', branch: 'iv', name: 'Informatieplan', desc: 'Wervingen en aanbestedingen duren de helft. Medewerkers 5% goedkoper.', cost: 2, requires: ['root'], effects: [{ t: 'tender', x: 0.5 }, { t: 'cost', x: 0.95 }], x: X.iv, y: Y[1] },
   { id: 'i2', branch: 'iv', name: 'Datastrategie', desc: 'Tools 50% goedkoper.', cost: 5, requires: ['i1'], effects: [{ t: 'upgradeCost', kind: 'tool', x: 0.5 }], x: X.iv, y: Y[2] },
   { id: 'i3a', branch: 'iv', name: 'Open Source First', desc: 'Tools nog eens 75% goedkoper. Notulen 3×.', cost: 15, requires: ['i2'], excludes: ['i3b'], effects: [{ t: 'upgradeCost', kind: 'tool', x: 0.25 }, { t: 'notabene', x: 3 }], x: X.iv - P, y: Y[3] },
-  { id: 'i3b', branch: 'iv', name: 'Snel Bouwen', desc: 'Automatisch medewerkers en innovaties, meteen vanaf de start.', cost: 15, requires: ['i2'], excludes: ['i3a'], effects: [{ t: 'autobuy', what: 'gens' }, { t: 'autobuy', what: 'upgrades' }, { t: 'tenderAuto' }], x: X.iv + P, y: Y[3] },
+  { id: 'i3b', branch: 'iv', name: 'Snel Bouwen', desc: 'Vliegwiel werft vanaf de start zelf medewerkers (gratis, eigen budget).', cost: 15, requires: ['i2'], excludes: ['i3a'], effects: [{ t: 'autobuy', what: 'gens' }, { t: 'tenderAuto' }], x: X.iv + P, y: Y[3] },
   { id: 'i4', branch: 'iv', name: 'Datagedreven Werken', desc: 'LUMA dashboard-bonus +2.', cost: 50, requires: ['i3a|i3b'], effects: [{ t: 'luma', add: 2 }], x: X.iv, y: Y[4] },
   { id: 'i5', branch: 'iv', name: 'Informatiehuishouding op Orde', desc: 'Alle productie 3×. Schaalverhogingen 1,5×.', cost: 200, requires: ['i4'], effects: [{ t: 'all', x: 3 }, { t: 'prestige', x: 1.5 }], x: X.iv, y: Y[5] },
 

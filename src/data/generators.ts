@@ -1,8 +1,10 @@
 import type { GeneratorDef } from '../engine/types';
 
 // Latere fases groeien steiler in prijs: anders loopt het eindspel té snel uit de klauwen.
-const GROWTH: Record<number, number> = { 1: 1.15, 2: 1.15, 3: 1.16, 4: 1.2, 5: 1.25 };
-const g = (d: Omit<GeneratorDef, 'growth'> & { growth?: number }): GeneratorDef => ({ growth: GROWTH[d.phase], ...d });
+const GROWTH: Record<number, number> = { 1: 1.18, 2: 1.22, 3: 1.22, 4: 1.22, 5: 1.25 };
+// Overleggen e.d. vallen buiten de lijn (geen begeleidingslimiet): die worden sneller duurder.
+const FREE_GROWTH = 1.3;
+const g = (d: Omit<GeneratorDef, 'growth'> & { growth?: number }): GeneratorDef => ({ growth: d.produces === 'overleg' || d.produces === 'kamerbrief' ? FREE_GROWTH : GROWTH[d.phase], ...d });
 
 export const GENERATORS: GeneratorDef[] = [
   // ── Fase 1: Het Loket ──────────────────────────────────────────────

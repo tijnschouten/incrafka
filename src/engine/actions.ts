@@ -5,7 +5,7 @@ import { CHALLENGE_BY_ID, FORMATIE_SECONDS, META_BY_ID, REORG_NAMES } from '../d
 import { SKILL_BY_ID, SKILLS } from '../data/skilltree';
 import { FINALE_ID, UPGRADE_BY_ID } from '../data/upgrades';
 import {
-  canAfford, computeMods, costRes, hireRoom, promotionCost, rankAllows, computeRates, genCost, genVisible, kabinetGain, maxAffordable, reorgGain, tenderTime, upgradeCost,
+  canAfford, canPromote, computeMods, costRes, hireRoom, promotionCost, rankAllows, computeRates, genCost, genVisible, kabinetGain, maxAffordable, reorgGain, tenderTime, upgradeCost,
   type Mods, type Rates,
   bossRoom,
   complianceTime,
@@ -156,7 +156,7 @@ export function startTender(s: GameState, id: string, m: Mods): boolean {
 /** Doorgroeien naar de volgende functie. */
 export function promote(s: GameState, m: Mods): boolean {
   const cost = promotionCost(s, m);
-  if (cost === null || s.res.paraaf < cost || s.formatie > 0) return false;
+  if (cost === null || !canPromote(s, m)) return false;
   s.res.paraaf -= cost;
   s.rank += 1;
   s.stats.promotions += 1;
@@ -239,11 +239,30 @@ export function tickInbox(s: GameState, dt: number, rates: Rates, rand = Math.ra
 }
 
 // ── Upgrades ───────────────────────────────────────────────────────────
+/**
+ * Waar staat een innovatie in de boom?
+ * - hidden: je hebt nog geen enkele vereiste (of de startvoorwaarde klopt nog niet)
+ * - teaser: je hebt een deel van de vereisten: je weet dát er iets is, niet wat
+ * - locked: alle vereisten binnen, maar je mist de functie (of fase)
+ * - available: je kunt hem doorvoeren (als je het kunt betalen)
+ */
+export type UpgradeState = 'owned' | 'available' | 'locked' | 'teaser' | 'hidden';
+export function upgradeState(s: GameState, u: UpgradeDef): UpgradeState {
+  if (s.upgrades[u.id]) return 'owned';
+  const req = u.requires ?? [];
+  const have = req.filter((r) => s.upgrades[r] && !(s.compliance[r] > 0)).length;
+  if (req.length && have === 0) return 'hidden';
+  if (have < req.length) return 'teaser';
+  if (u.unlock && !u.unlock(s)) return req.length && u.lockText ? 'locked' : 'hidden';
+  if (u.rank !== undefined && s.rank < u.rank) {
+    // Startpunten van een tak verschijnen pas als je één promotie van het mandaat af zit.
+    return req.length || s.rank >= u.rank - 1 ? 'locked' : 'hidden';
+  }
+  return 'available';
+}
+
 export function upgradeAvailable(s: GameState, u: UpgradeDef): boolean {
-  if (s.upgrades[u.id]) return false;
-  if (u.requires?.some((r) => !s.upgrades[r] || s.compliance[r] > 0)) return false;
-  // Hogere tool-tiers hebben geen eigen unlock: ze vereisen de vorige tier.
-  return !u.unlock || u.unlock(s);
+  return upgradeState(s, u) === 'available';
 }
 
 export function upgradeBlocked(s: GameState, u: UpgradeDef): string | null {
@@ -366,6 +385,7 @@ export function resetRun(s: GameState, m?: Mods) {
   s.tenderLeft = {};
   s.compliance = {};
   s.teamBudget = 0;
+  s.autoBudget = 0;
   s.upgrades = {};
   s.phase = 1;
   s.buffs = [];

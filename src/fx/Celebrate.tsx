@@ -69,13 +69,18 @@ export function Celebrate() {
       const c = ref.current;
       if (c) {
         const dpr = window.devicePixelRatio || 1;
-        if (c.width !== window.innerWidth * dpr) {
-          c.width = window.innerWidth * dpr;
-          c.height = window.innerHeight * dpr;
+        // Op telefoons verandert vooral de hoogte (adresbalk): altijd beide maten volgen,
+        // anders wist clearRect maar een deel en blijven snippers onderin "plakken".
+        const W = c.clientWidth || window.innerWidth;
+        const H = c.clientHeight || window.innerHeight;
+        if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
+          c.width = Math.round(W * dpr);
+          c.height = Math.round(H * dpr);
         }
         const g = c.getContext('2d')!;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, c.width, c.height);
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        g.clearRect(0, 0, window.innerWidth, window.innerHeight);
         const ps = pieces.current;
         for (const p of ps) {
           p.vy += 0.25;
@@ -83,7 +88,7 @@ export function Celebrate() {
           p.x += p.vx;
           p.y += p.vy;
           p.r += p.vr;
-          if (p.y > window.innerHeight + 30) p.life = 0;
+          if (p.y > H + 30 || p.x < -60 || p.x > W + 60) p.life = 0;
           g.save();
           g.translate(p.x, p.y);
           g.rotate(p.r);

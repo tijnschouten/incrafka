@@ -39,6 +39,7 @@ export function initialState(): GameState {
     tenderLeft: {},
     compliance: {},
     teamBudget: 0,
+    autoBudget: 0,
     upgrades: {},
     skills: {},
     meta: {},

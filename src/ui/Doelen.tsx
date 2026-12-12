@@ -2,9 +2,9 @@ import { GENERATORS, GEN_BY_ID } from '../data/generators';
 import { fmtMeters, landmarkProgress, pileMeters } from '../data/landmarks';
 import { PHASES } from '../data/phases';
 import { NL_KM2, REORG_MIN } from '../data/prestige';
-import { directReports, nextMilestone, promotionCost, reorgAdvice, yourSpan } from '../engine/formulas';
+import { directReports, nextMilestone, promotionCost, promotionPps, reorgAdvice, yourSpan } from '../engine/formulas';
 import { PHASE_RANK, RANKS, phaseOpenedBy } from '../data/hierarchy';
-import { fmt, fmtArea } from '../engine/format';
+import { fmt, fmtArea, fmtShort } from '../engine/format';
 import { FINALE_ID, UPGRADE_BY_ID } from '../data/upgrades';
 import { Bar, useS } from './common';
 
@@ -81,6 +81,7 @@ export function Doelen() {
 
   // 3. Doorgroeien: vooral belangrijk als je vol zit
   const pc = promotionCost(s, m);
+  const need = promotionPps(s, m) ?? 0;
   const nextRank = RANKS[s.rank + 1];
   if (pc !== null && nextRank) {
     const unlocks = nextRank.unlocks.map((id) => GEN_BY_ID[id]?.name).filter(Boolean);
@@ -90,7 +91,8 @@ export function Doelen() {
       reward: phaseOpenedBy(s.rank + 1)
         ? `Mandaat voor fase ${phaseOpenedBy(s.rank + 1)}: ${PHASES[phaseOpenedBy(s.rank + 1)! - 1].name}`
         : unlocks.length ? `Je mag ${unlocks.join(' en ')} aannemen` : `+${nextRank.span ?? 0} directe rapportages`,
-      value: s.res.paraaf, max: pc, text: `${fmt(s.res.paraaf, n)} / ${fmt(pc, n)}`,
+      value: rates.pps.paraaf, max: need, text: `📈 ${fmtShort(rates.pps.paraaf, n)} / ${fmtShort(need, n)} per s`,
+      extra: { value: s.res.paraaf, max: pc, text: `✍️ ${fmtShort(s.res.paraaf, n)} / ${fmtShort(pc, n)}` },
     };
     if (full || phaseOpenedBy(s.rank + 1)) goals.unshift(goal);
     else goals.push(goal);
@@ -105,7 +107,7 @@ export function Doelen() {
   }
   if (ms) {
     goals.push({
-      key: `ms-${ms.id}-${ms.nm}`, title: `Neem ${ms.nm} ${ms.name} in dienst`, reward: `Mijlpaal: hun productie ×${m.milestone}`,
+      key: `ms-${ms.id}-${ms.nm}`, title: `Neem ${ms.nm} ${ms.name} in dienst`, reward: `Mijlpaal: hun productie ×${String(m.milestone).replace(".", ",")}`,
       value: ms.owned, max: ms.nm, text: `${ms.owned} / ${ms.nm}`,
     });
   }

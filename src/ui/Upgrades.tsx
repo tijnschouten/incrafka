@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { FINALE_ID, TOOL_LINES, UPGRADES, UPGRADE_BY_ID } from '../data/upgrades';
+import { FINALE_ID, INNOVATION_BRANCHES, TOOL_LINES, UPGRADES, UPGRADE_BY_ID } from '../data/upgrades';
+import { RANKS } from '../data/hierarchy';
+import { cachedOptions, uiBest } from '../engine/advice';
 import { Compliance } from './Tools';
-import { upgradeAvailable, upgradeBlocked } from '../engine/actions';
+import { upgradeAvailable, upgradeBlocked, upgradeState, type UpgradeState } from '../engine/actions';
 import { canAfford, upgradeCost } from '../engine/formulas';
 import type { GameState, UpgradeDef } from '../engine/types';
 import type { Mods } from '../engine/formulas';
@@ -29,18 +31,114 @@ export function UpgradeCard({ u }: { u: UpgradeDef }) {
   );
 }
 
+/** Naam van een (eventueel tool-)innovatie, met icoon als het een tool is. */
+function reqName(id: string): string {
+  const u = UPGRADE_BY_ID[id];
+  if (!u) return id;
+  const line = TOOL_LINES.find((t) => t.id === u.line);
+  return line ? `${line.icon} ${u.name}` : u.name;
+}
+
+/** Diepte binnen de eigen tak: zo staan stappen netjes van links naar rechts. */
+const DEPTH: Record<string, number> = {};
+function depth(u: UpgradeDef): number {
+  if (DEPTH[u.id] !== undefined) return DEPTH[u.id];
+  const inBranch = (u.requires ?? []).map((r) => UPGRADE_BY_ID[r]).filter((p) => p && p.branch === u.branch);
+  return (DEPTH[u.id] = inBranch.length ? 1 + Math.max(...inBranch.map(depth)) : 0);
+}
+
+/** Hoeveel nog onbekende innovaties deze stap (mede) opent. */
+function opens(s: GameState, u: UpgradeDef): number {
+  return UPGRADES.filter((c) => c.requires?.includes(u.id) && upgradeState(s, c) === 'hidden').length;
+}
+
+function TreeNode({ u, st }: { u: UpgradeDef; st: UpgradeState }) {
+  const { s, rates } = useS();
+  if (st === 'owned')
+    return (
+      <div className="tn owned" title={`${u.desc}${u.flavor ? `\n\n${u.flavor}` : ''}`}>
+        ✓ {u.name}
+      </div>
+    );
+  if (st === 'teaser') {
+    const missing = (u.requires ?? []).filter((r) => !s.upgrades[r]);
+    const known = missing.filter((r) => upgradeState(s, UPGRADE_BY_ID[r]) !== 'hidden' || UPGRADE_BY_ID[r]?.kind === 'tool');
+    return (
+      <div className="tn teaser">
+        <div className="tn-name">❓ Nog onbekende innovatie</div>
+        <div className="tn-req">
+          Vereist ook: {known.length ? known.map(reqName).join(' + ') : 'iets wat je nog niet hebt ontdekt'}
+          {known.length < missing.length && known.length > 0 && ' + nog iets onbekends'}
+        </div>
+      </div>
+    );
+  }
+  const cost = upgradeCost(u, rates.mods);
+  const blocked = upgradeBlocked(s, u);
+  const afford = st === 'available' && canAfford(s, cost) && !blocked;
+  const cross = (u.requires ?? []).filter((r) => UPGRADE_BY_ID[r]?.branch !== u.branch);
+  const n = opens(s, u);
+  const opt = st === 'available' ? cachedOptions(s, rates).find((o) => o.kind === 'upg' && o.id === u.id) : undefined;
+  const isBest = !!opt && uiBest(s, rates)?.id === u.id;
+  const pct = opt ? (opt.gainPct >= 10 ? Math.round(opt.gainPct) : opt.gainPct.toFixed(1)) : null;
+  return (
+    <button className={`tn card ${st} ${afford ? 'afford' : ''} ${isBest ? 'best' : ''}`} disabled={!afford} onClick={() => actions.buyUpgrade(u.id)} title={blocked ?? u.flavor}>
+      {isBest && <div className="best-badge">⭐ Beste keuze</div>}
+      <div className="tn-name">{u.name}</div>
+      <div className="tn-desc">{u.desc}</div>
+      {cross.length > 0 && <div className="tn-req">via {cross.map(reqName).join(' + ')}</div>}
+      {st === 'locked' && <div className="tn-lock">🔒 {u.lockText ?? `Vereist functie: ${RANKS[u.rank ?? 0].name}`}</div>}
+      {pct !== null && <div className="tn-gain" title="Zoveel stijgt je inkomen (incl. wat het opent of de collega's die in nieuwe ruimte passen)">📈 +{pct}% inkomen</div>}
+      {n > 0 && <div className="tn-opens">🔍 opent {n === 1 ? 'een nieuwe innovatie' : `${n} nieuwe innovaties`}</div>}
+      <CostView cost={cost} s={s} />
+    </button>
+  );
+}
+
+/** Doorgevoerde stappen klappen samen tot één regel, zodat de keuzes van nu vooraan staan. */
+function BranchNodes({ id, nodes }: { id: string; nodes: { u: UpgradeDef; st: UpgradeState }[] }) {
+  const [open, setOpen] = useState(false);
+  const owned = nodes.filter((x) => x.st === 'owned');
+  const rest = nodes.filter((x) => x.st !== 'owned');
+  const fold = owned.length > 2 && !open;
+  return (
+    <div className="tb-nodes" data-branch={id}>
+      {fold ? (
+        <button className="tn owned fold" onClick={() => setOpen(true)} title={owned.map((x) => x.u.name).join('\n')}>
+          ✓ {owned.length} doorgevoerd ▸
+        </button>
+      ) : (
+        owned.map(({ u, st }) => <TreeNode key={u.id} u={u} st={st} />)
+      )}
+      {open && owned.length > 2 && (
+        <button className="link" onClick={() => setOpen(false)}>
+          inklappen
+        </button>
+      )}
+      {rest.map(({ u, st }) => (
+        <TreeNode key={u.id} u={u} st={st} />
+      ))}
+    </div>
+  );
+}
+
 export function Upgrades() {
   const { s } = useS();
-  const [showOwned, setShowOwned] = useState(false);
-  const shop = UPGRADES.filter((u) => SHOP_KINDS.includes(u.kind));
-  const available = shop.filter((u) => upgradeAvailable(s, u));
-  available.sort((a, b) => (a.cost.paraaf ?? 0) - (b.cost.paraaf ?? 0));
-  const owned = shop.filter((u) => s.upgrades[u.id]);
   const finale = UPGRADES.find((u) => u.id === FINALE_ID)!;
   const finaleAvail = upgradeAvailable(s, finale);
+  const branches = INNOVATION_BRANCHES.map((b) => {
+    const nodes = UPGRADES.filter((u) => u.branch === b.id)
+      .map((u) => ({ u, st: upgradeState(s, u) }))
+      .filter((x) => x.st !== 'hidden')
+      .sort((a, c) => depth(a.u) - depth(c.u) || (a.u.cost.paraaf ?? 0) - (c.u.cost.paraaf ?? 0));
+    return { b, nodes, total: UPGRADES.filter((u) => u.branch === b.id).length };
+  });
+  const ownedTotal = branches.reduce((a, x) => a + x.nodes.filter((y) => y.st === 'owned').length, 0);
+  const shown = branches.filter((x) => x.nodes.length);
+  const hiddenBranches = branches.length - shown.length;
 
   return (
-    <Panel title="Innovaties" sub={<span>{owned.length} doorgevoerd · {available.length} beschikbaar</span>}>
+    <Panel title="Innovatieboom" sub={<span>{ownedTotal} doorgevoerd</span>}>
       {finaleAvail && (
         <div className="finale-card">
           <div className="finale-title">📜 {finale.name}</div>
@@ -49,81 +147,42 @@ export function Upgrades() {
           <UpgradeCard u={finale} />
         </div>
       )}
-      {available.length === 0 && <p className="empty">Er liggen op dit moment geen innovatievoorstellen ter besluitvorming voor.</p>}
-      <div className="upg-grid">
-        {available.map((u) => (
-          <UpgradeCard key={u.id} u={u} />
-        ))}
-      </div>
-      {owned.length > 0 && (
-        <div className="owned">
-          <button className="link" onClick={() => setShowOwned(!showOwned)}>
-            {showOwned ? '▾' : '▸'} Doorgevoerde innovaties ({owned.length})
-          </button>
-          {showOwned && (
-            <ul className="owned-list">
-              {owned.map((u) => (
-                <li key={u.id} title={u.desc}>
-                  ✓ {u.name} <small>— {u.desc}</small>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+      <p className="hint">
+        Elke innovatie bouwt voort op eerdere innovaties, soms uit een andere tak. Wat erna komt zie je pas als je de stap ervoor hebt
+        doorgevoerd. Kies dus met beleid.
+      </p>
+      {shown.map(({ b, nodes, total }) => (
+        <section key={b.id} className="tree-branch">
+          <h3 className="tb-head">
+            {b.icon} {b.name} <small>· {b.desc} · {nodes.filter((x) => x.st === 'owned').length}/{total}</small>
+          </h3>
+          <BranchNodes id={b.id} nodes={nodes} />
+        </section>
+      ))}
+      {hiddenBranches > 0 && <p className="empty">🌫️ Nog {hiddenBranches} {hiddenBranches === 1 ? 'tak' : 'takken'} buiten beeld. Groei door om ze te ontdekken.</p>}
     </Panel>
   );
 }
 
-/** Betaalbare innovaties, compact bovenaan Medewerkers: zodat je ze niet mist.
- *  Nieuwe tools (NotaBene & co.) staan altijd vooraan, ook als je ze nog niet kunt betalen. */
-export function QuickUpgrades({ onMore }: { onMore: () => void }) {
+/** Rustige hint bovenaan Medewerkers: er is iets te doen in de Innovatieboom (geen koopknoppen hier). */
+export function UpgradeHint({ onOpen, onTools }: { onOpen: () => void; onTools: () => void }) {
   const { s, rates } = useS();
-  const kinds = [...SHOP_KINDS, 'tool', 'autonomie'];
-  const avail = UPGRADES.filter((u) => kinds.includes(u.kind) && upgradeAvailable(s, u) && !upgradeBlocked(s, u));
-  const newTools = avail.filter((u) => u.kind === 'tool' && !u.requires?.length);
-  const affordable = avail
-    .filter((u) => !newTools.includes(u) && canAfford(s, upgradeCost(u, rates.mods)))
-    .sort((a, b) => (a.cost.paraaf ?? 0) - (b.cost.paraaf ?? 0));
-  const shown = [...newTools, ...affordable].slice(0, 3);
+  const count = affordableCount(s, rates.mods, SHOP_KINDS);
+  const newTools = UPGRADES.filter((u) => u.kind === 'tool' && !u.requires?.length && upgradeAvailable(s, u));
   const inCompliance = Object.keys(s.compliance);
-  if (!shown.length && !inCompliance.length) return null;
-  const total = newTools.length + affordable.length;
+  if (!count && !newTools.length && !inCompliance.length) return null;
   return (
-    <div className="quick-upg">
-      <div className="quick-upg-head">
-        <b>💡 Innovaties die je nu kunt doorvoeren</b>
-        {total > shown.length && (
-          <button className="link" onClick={onMore}>
-            alle {total} bekijken →
-          </button>
-        )}
-      </div>
-      <div className="quick-upg-list">
-        {shown.map((u) => {
-          const cost = upgradeCost(u, rates.mods);
-          const ok = canAfford(s, cost);
-          const isNew = newTools.includes(u);
-          const line = TOOL_LINES.find((t) => t.id === u.line);
-          return (
-            <button
-              key={u.id}
-              className={`quick-upg-item ${isNew ? 'new-tool' : ''}`}
-              disabled={!ok}
-              onClick={() => actions.buyUpgrade(u.id)}
-              title={`${u.desc}${u.flavor ? `\n\n${u.flavor}` : ''}`}
-            >
-              {isNew && <span className="qu-new">🆕 Nieuwe tool</span>}
-              <span className="qu-name">
-                {line ? `${line.icon} ` : ''}
-                {u.name}
-              </span>
-              <span className="qu-desc">{isNew && line ? `${line.tagline}. ` : ''}{u.desc}</span>
-              <CostView cost={cost} s={s} />
-            </button>
-          );
-        })}
-      </div>
+    <div className="upg-hint">
+      {newTools.length > 0 && (
+        <button className="link" onClick={onTools}>
+          🆕 Nieuwe tool beschikbaar: {newTools.map((u) => reqName(u.id)).join(', ')} →
+        </button>
+      )}
+      {count > 0 && (
+        <button className="link" onClick={onOpen}>
+          💡 {count === 1 ? 'Eén innovatie' : `${count} innovaties`} klaar om door te voeren in de Innovatieboom →
+        </button>
+      )}
       {inCompliance.map((id) => (
         <div key={id} className="qu-compliance">
           <b>{UPGRADE_BY_ID[id]?.name}</b>

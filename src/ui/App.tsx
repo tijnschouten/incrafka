@@ -4,7 +4,7 @@ import { Celebrate } from '../fx/Celebrate';
 import { Scene } from '../scene/Scene';
 import { DevBar } from './DevBar';
 import { Doelen } from './Doelen';
-import { Generators } from './Generators';
+import { Career, Generators } from './Generators';
 import { Postvak } from './Postvak';
 import { Header } from './Header';
 import { Jubilea, Settings } from './Jubilea';
@@ -17,7 +17,8 @@ import { ArchiveProgress, Autonomie, Tools } from './Tools';
 import { SHOP_KINDS, Upgrades, affordableCount } from './Upgrades';
 import { useS } from './common';
 import type { GameState } from '../engine/types';
-import type { Rates } from '../engine/formulas';
+import { canPromote, type Rates } from '../engine/formulas';
+import { uiBest } from '../engine/advice';
 
 interface TabDef {
   id: string;
@@ -29,10 +30,11 @@ interface TabDef {
 }
 
 const TABS: TabDef[] = [
-  { id: 'medewerkers', group: 'werk', label: 'Medewerkers', icon: '👥', visible: () => true, render: (go) => <Generators onMoreUpgrades={() => go('innovaties')} /> },
+  { id: 'medewerkers', group: 'werk', label: 'Medewerkers', icon: '👥', visible: () => true, render: (go) => <Generators go={go} /> },
   { id: 'innovaties', group: 'innovaties', label: 'Innovaties', icon: '💡', visible: (s) => s.resLife.paraaf >= 50, render: () => <Upgrades /> },
   { id: 'tools', group: 'innovaties', label: 'Informatievoorziening', icon: '🧰', visible: (s) => s.maxPhase >= 2, render: () => <Tools /> },
   { id: 'autonomie', group: 'innovaties', label: 'Digitale Autonomie', icon: '🛡️', visible: (s) => s.resLife.paraaf >= 5_000, render: () => <Autonomie /> },
+  { id: 'doorgroeien', group: 'loopbaan', label: 'Doorgroeien', icon: '📈', visible: () => true, render: () => <Career /> },
   { id: 'reorg', group: 'loopbaan', label: 'Reorganisatie', icon: '🔄', visible: (s) => s.reorgs > 0 || s.kabinetten > 0 || s.resRun.paraaf >= REORG_MIN / 30, render: () => <Reorganisatie /> },
   { id: 'functiehuis', group: 'loopbaan', label: 'Functiehuis', icon: '🏛️', visible: (s) => s.svTotal > 0 || s.sv > 0 || Object.keys(s.skills).length > 0 || s.reorgs > 0, render: () => <SkillTree /> },
   { id: 'bezuinigingen', group: 'loopbaan', label: 'Bezuinigingen', icon: '✂️', visible: (s) => s.reorgs >= 2 || Object.keys(s.challengeDone).length > 0, render: () => <Bezuinigingen /> },
@@ -71,6 +73,8 @@ function useHashTab(): [string, (t: string) => void] {
 export function App() {
   const { s, rates } = useS();
   const [tab, setTab] = useHashTab();
+  // Telefoon: één scherm tegelijk (loket, kantoor of werk), met een balk onderin.
+  const [mview, setMview] = useState<'loket' | 'kantoor' | 'werk'>('loket');
   const visible = TABS.filter((t) => t.visible(s, rates));
   const current = visible.find((t) => t.id === tab) ?? visible[0];
   const newJub = Object.values(s.achievements).filter((t) => t > s.settings.jubileaSeenAt).length;
@@ -98,8 +102,28 @@ export function App() {
     document.body.className = `phase-${s.phase} ${s.settings.reducedMotion ? 'reduced' : ''} ${s.buffs.some((b) => b.all && b.all < 1) ? 'outage' : ''}`;
   });
 
+  const promoReady = canPromote(s, rates.mods, rates.pps.paraaf);
+  const bestIsUpg = uiBest(s, rates)?.kind === 'upg';
+  const goWerk = (group: string) => {
+    const leaves = visible.filter((t) => t.group === group);
+    const remembered = leaves.find((t) => t.id === lastInGroup[group]) ?? leaves[0];
+    if (remembered) setTab(remembered.id);
+    setMview('werk');
+    window.scrollTo(0, 0);
+  };
+  const mItems: { id: string; icon: string; label: string; on: boolean; badge?: React.ReactNode; click: () => void }[] = [
+    { id: 'loket', icon: '🖋️', label: 'Loket', on: mview === 'loket', badge: s.inbox.items.length > 0 ? <span className="badge count">{s.inbox.items.length}</span> : null, click: () => setMview('loket') },
+    { id: 'kantoor', icon: '🏢', label: 'Kantoor', on: mview === 'kantoor', click: () => setMview('kantoor') },
+    { id: 'werk', icon: '👥', label: 'Team', on: mview === 'werk' && current.group === 'werk', click: () => goWerk('werk') },
+    ...(visible.some((t) => t.group === 'innovaties')
+      ? [{ id: 'innovaties', icon: '💡', label: 'Innovaties', on: mview === 'werk' && current.group === 'innovaties', badge: bestIsUpg ? <span className="badge count star">⭐</span> : upgCount > 0 ? <span className="badge count">{upgCount}</span> : null, click: () => goWerk('innovaties') }]
+      : []),
+    { id: 'loopbaan', icon: '📈', label: 'Loopbaan', on: mview === 'werk' && current.group === 'loopbaan', badge: promoReady ? <span className="badge count promo">!</span> : null, click: () => goWerk('loopbaan') },
+    { id: 'meer', icon: '⋯', label: 'Meer', on: mview === 'werk' && ['luma', 'jubilea', 'instellingen'].includes(current.group), badge: newJub > 0 ? <span className="badge count jub">{newJub}</span> : null, click: () => goWerk(visible.some((t) => t.group === 'luma') ? 'luma' : visible.some((t) => t.group === 'jubilea') ? 'jubilea' : 'instellingen') },
+  ];
+
   return (
-    <div className="app">
+    <div className={`app mv-${mview} mg-${current.group}`}>
       <Header />
       <div className="main">
         <aside className="left">
@@ -121,8 +145,12 @@ export function App() {
                   <span className="tab-icon">{g.icon}</span> {g.label}
                   {g.id === 'jubilea' && newJub > 0 ? (
                     <span className="badge count jub" title="Nieuwe jubilea">{newJub}</span>
+                  ) : g.id === 'innovaties' && bestIsUpg ? (
+                    <span className="badge count star" title="De beste keuze van dit moment is een innovatie">⭐</span>
                   ) : g.id === 'innovaties' && upgCount > 0 ? (
                     <span className="badge count" title="Innovaties die je nu kunt betalen">{upgCount}</span>
+                  ) : g.id === 'loopbaan' && canPromote(s, rates.mods, rates.pps.paraaf) ? (
+                    <span className="badge count promo" title="Je voldoet aan de functie-eisen">!</span>
                   ) : (
                     leaves.some((t) => !seen.has(t.id)) && <span className="new-dot" title="Nieuw" />
                   )}
@@ -144,6 +172,15 @@ export function App() {
         </div>
         <EventPopup />
       </div>
+      <nav className="mnav" aria-label="Navigatie">
+        {mItems.map((it) => (
+          <button key={it.id} className={it.on ? 'on' : ''} onClick={it.click}>
+            <span className="mnav-icon">{it.icon}</span>
+            <span className="mnav-label">{it.label}</span>
+            {it.badge}
+          </button>
+        ))}
+      </nav>
       <Ticker />
       <Celebrate />
       <DevBar />

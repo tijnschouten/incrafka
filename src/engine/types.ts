@@ -12,7 +12,7 @@ export type Effect =
   | { t: 'click'; x: number } // klikwaarde
   | { t: 'clickPps'; pct: number } // klik krijgt pct van paraafjes/s erbij
   | { t: 'cost'; x: number } // kosten medewerkers
-  | { t: 'upgradeCost'; kind: 'tool' | 'autonomie'; x: number }
+  | { t: 'upgradeCost'; kind: 'tool' | 'autonomie' | 'innovatie'; x: number }
   | { t: 'syn'; id: string; per: string; pct: number } // id krijgt +pct per stuk `per`
   | { t: 'tender'; x: number } // aanbestedingstijd
   | { t: 'tenderAuto' } // aanbestedingen starten vanzelf
@@ -76,6 +76,12 @@ export interface UpgradeDef {
   line?: string; // tool-lijn of 'autonomie'
   requires?: string[];
   unlock?: (s: GameState) => boolean;
+  /** Innovatieboom: in welke tak staat deze innovatie? */
+  branch?: string;
+  /** Minimale functie (rank-index) om deze innovatie door te voeren. */
+  rank?: number;
+  /** Uitleg als `unlock` (nog) niet klopt, bv. "Vereist fase 5". */
+  lockText?: string;
   effects: Effect[];
 }
 
@@ -217,6 +223,8 @@ export interface GameState {
   compliance: Record<string, number>;
   /** Budget waarmee leidinggevenden zelf hun team aanvullen (los van jouw paraafjes). */
   teamBudget: number;
+  /** Potje voor automatisch aannemen/doorvoeren: gevuld met hooguit de helft van je inkomen. */
+  autoBudget: number;
   upgrades: Record<string, true>;
   skills: Record<string, true>;
   meta: Record<string, true>;

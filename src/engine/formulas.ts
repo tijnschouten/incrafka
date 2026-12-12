@@ -17,6 +17,7 @@ export interface Mods {
   cost: number;
   toolCost: number;
   autonomieCost: number;
+  innovCost: number;
   syn: { id: string; per: string; pct: number }[];
   tender: number;
   tenderAuto: boolean;
@@ -57,9 +58,9 @@ export interface Mods {
 function baseMods(): Mods {
   return {
     gen: {}, phaseGen: {}, res: { paraaf: 1, overleg: 1, notulen: 1, kamerbrief: 1, archief: 1 }, all: 1,
-    click: 1, clickPps: 0, cost: 1, toolCost: 1, autonomieCost: 1, syn: [], tender: 1, tenderAuto: false,
+    click: 1, clickPps: 0, cost: 1, toolCost: 1, autonomieCost: 1, innovCost: 1, syn: [], tender: 1, tenderAuto: false,
     depAdd: 0, noCut: false, noOutage: false, autoClick: 0, eventFreq: 1, eventPower: 1, eventAuto: false,
-    notabene: 0.1, notabeneOn: false, luma: 0, resBoost: 1, milestone: 2, prestige: 1, autobuyGens: false,
+    notabene: 0.1, notabeneOn: false, luma: 0, resBoost: 1, milestone: 1.5, prestige: 1, autobuyGens: false,
     autobuyUpgrades: false, autoReorg: false, offlineHours: 1, formBonus: 1, autonomyBonus: false, caBonus: false,
     notulenRecursion: false, startBoost: false, skipFormatie: false, branches: new Set(['root', 'beleid', 'uitvoering', 'iv', 'autonomie']), tabLuma: false,
     spanAdd: 0, spanMult: 1, spanYou: 0, rankCost: 1, inboxRate: 1, inboxValue: 1, inboxAuto: 0,
@@ -75,7 +76,7 @@ function apply(m: Mods, e: Effect) {
     case 'click': m.click *= e.x; break;
     case 'clickPps': m.clickPps += e.pct; break;
     case 'cost': m.cost *= e.x; break;
-    case 'upgradeCost': if (e.kind === 'tool') m.toolCost *= e.x; else m.autonomieCost *= e.x; break;
+    case 'upgradeCost': if (e.kind === 'tool') m.toolCost *= e.x; else if (e.kind === 'innovatie') m.innovCost *= e.x; else m.autonomieCost *= e.x; break;
     case 'syn': m.syn.push({ id: e.id, per: e.per, pct: e.pct }); break;
     case 'tender': m.tender *= e.x; break;
     case 'tenderAuto': m.tenderAuto = true; break;
@@ -165,7 +166,7 @@ export function licenseCut(s: GameState, m: Mods, dep: number): number {
   return Math.min(0.9, cut);
 }
 
-const MILESTONES = [5, 10, 25, 50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 800, 900, 1000];
+const MILESTONES = [5, 10, 25, 50, 100, 200, 400, 800];
 export function milestoneCount(n: number): number {
   let c = 0;
   for (const t of MILESTONES) if (n >= t) c++;
@@ -267,7 +268,7 @@ export function maxAffordable(g: GeneratorDef, owned: number, money: number, m: 
 }
 
 export function upgradeCost(u: UpgradeDef, m: Mods): Cost {
-  const f = u.kind === 'tool' ? m.toolCost : u.kind === 'autonomie' ? m.autonomieCost : 1;
+  const f = u.kind === 'tool' ? m.toolCost : u.kind === 'autonomie' ? m.autonomieCost : u.branch ? m.innovCost : 1;
   if (f === 1) return u.cost;
   const c: Cost = {};
   for (const k in u.cost) c[k as ResId] = u.cost[k as ResId]! * f;
@@ -441,4 +442,18 @@ export function hireBlock(s: GameState, g: GeneratorDef, m: Mods): HireBlock {
 export function promotionCost(s: GameState, m: Mods): number | null {
   const next = RANKS[s.rank + 1];
   return next ? next.cost * m.rankCost : null;
+}
+
+/** Functie-eis: zoveel paraafjes/s moet je organisatie aantoonbaar draaien voor de volgende functie. */
+export function promotionPps(s: GameState, m: Mods): number | null {
+  const next = RANKS[s.rank + 1];
+  return next ? (next.pps ?? 0) * m.rankCost : null;
+}
+
+/** Voldoe je aan alle functie-eisen voor de volgende functie? */
+export function canPromote(s: GameState, m: Mods, pps?: number): boolean {
+  const cost = promotionCost(s, m);
+  const need = promotionPps(s, m);
+  if (cost === null || need === null || s.res.paraaf < cost || s.formatie > 0) return false;
+  return (pps ?? computeRates(s, m).pps.paraaf) >= need;
 }

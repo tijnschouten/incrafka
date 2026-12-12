@@ -1,4 +1,5 @@
-import { actions } from '../store';
+import { actions, useGame } from '../store';
+import { canPromote, promotionPps } from '../engine/formulas';
 import { RANKS } from '../data/hierarchy';
 import { PHASES } from '../data/phases';
 import { fmt, fmtArea, fmtAreaShort, fmtShort } from '../engine/format';
@@ -31,6 +32,7 @@ export function Header() {
         <span className="phase-n">Fase {s.phase}</span>
         <span className="phase-name">{phase.name}</span>
       </div>
+      <ProductionMeter />
       <div className="resources">
         {visible.map((r) => (
           <div key={r} className={`res res-${r}`} title={`${RES_META[r].name}: ${r === 'archief' ? fmtArea(s.res[r], n) : fmt(s.res[r], n)}`}>
@@ -68,5 +70,38 @@ export function Header() {
         {s.settings.sound ? '🔊' : '🔇'}
       </button>
     </header>
+  );
+}
+
+/** Je productie per seconde: waar je eigenlijk op stuurt. Met trend en het doel voor je volgende functie. */
+function ProductionMeter() {
+  const { s, rates } = useS();
+  const n = s.settings.notation;
+  const history = useGame((x) => x.history);
+  // zelfde getal als de functie-eis: wat je organisatie maakt (zonder je eigen stempels)
+  const pps = rates.pps.paraaf;
+  // trend: t.o.v. ongeveer een minuut geleden
+  const past = history.length > 12 ? history[history.length - 13].pps : history[0]?.pps;
+  const trend = past && past > 0 ? (rates.pps.paraaf / past - 1) * 100 : null;
+  const need = promotionPps(s, rates.mods);
+  const ok = need !== null && rates.pps.paraaf >= need;
+  if (s.resLife.paraaf < 20) return null;
+  return (
+    <div className={`prod ${ok ? 'ok' : ''}`} title="Productie van je organisatie in paraafjes per seconde. Hier stuur je op: innovaties en een goed gevulde organisatie maken dit getal groter.">
+      <span className="prod-label">📈 Productie</span>
+      <span className="prod-val">
+        {fmtShort(pps, n, true)}<small>/s</small>
+        {trend !== null && Math.abs(trend) >= 1 && (
+          <span className={`prod-trend ${trend > 0 ? 'up' : 'down'}`}>
+            {trend > 0 ? '▲' : '▼'} {Math.abs(trend) >= 1000 ? '×' + fmtShort(1 + trend / 100, n) : `${Math.round(Math.abs(trend))}%`}
+          </span>
+        )}
+      </span>
+      {need !== null && (
+        <span className="prod-goal">
+          {ok ? (canPromote(s, rates.mods, rates.pps.paraaf) ? '✅ genoeg voor promotie' : '✅ eis gehaald, nog sparen') : `doel promotie: ${fmtShort(need, n)}/s`}
+        </span>
+      )}
+    </div>
   );
 }

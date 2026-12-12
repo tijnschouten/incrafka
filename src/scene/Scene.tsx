@@ -42,7 +42,8 @@ export function Scene() {
       last = now;
       const c = ref.current;
       const { s, rates } = useGame.getState();
-      if (c && !document.hidden) {
+      // Verborgen (bv. ander scherm op mobiel): niet tekenen, anders worden maten negatief.
+      if (c && !document.hidden && c.clientWidth > 40 && c.clientHeight > 40) {
         const dpr = window.devicePixelRatio || 1;
         const W = c.clientWidth;
         const H = c.clientHeight;
@@ -55,7 +56,11 @@ export function Scene() {
         const reduced = s.settings.reducedMotion;
         w.step(reduced ? 0 : dt);
         g.clearRect(0, 0, W, H);
-        DRAW[viewRef.current]({ g, W, H, s, r: rates, w, dt: reduced ? 0 : dt });
+        try {
+          DRAW[viewRef.current]({ g, W, H, s, r: rates, w, dt: reduced ? 0 : dt });
+        } catch {
+          /* een tekenfout mag de animatie niet stilzetten */
+        }
       }
       raf = requestAnimationFrame(loop);
     };

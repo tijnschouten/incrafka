@@ -1,61 +1,80 @@
 import type { GameState, UpgradeDef } from '../engine/types';
 import { POST_UPGRADES } from './inbox';
 
-const owned = (id: string, n: number) => (s: GameState) => (s.gens[id] ?? 0) >= n;
 const earned = (n: number) => (s: GameState) => s.resRun.paraaf >= n;
 const phase = (p: number) => (s: GameState) => s.phase >= p;
 const has = (id: string) => (s: GameState) => !!s.upgrades[id];
 
-// Generator-upgrades ("beleidsdocumenten") zijn opgegaan in de mijlpalen: die gaan vanzelf.
-// Zo blijft de innovatiewinkel overzichtelijk.
+// ── De Innovatieboom ──────────────────────────────────────────────────
+// Elke innovatie vraagt eerst andere innovaties (`requires`), soms uit een andere tak of een tool.
+// Je ziet een innovatie pas als je minstens één van de vereisten hebt; de rest blijft een vraagteken.
+// Sommige vragen ook een functie (`rank`): daarvoor heb je het mandaat nog niet.
 
-// ── Klik-upgrades (het Loket) ─────────────────────────────────────────
+export const INNOVATION_BRANCHES = [
+  { id: 'loket', name: 'Het Loket', icon: '🖋️', desc: 'Sterker stempelen' },
+  { id: 'personeel', name: 'Personeel', icon: '🧑‍💼', desc: 'Productievere medewerkers' },
+  { id: 'organisatie', name: 'Organisatie', icon: '🏢', desc: 'Meer begeleidingsruimte' },
+  { id: 'post', name: 'Postkamer', icon: '📬', desc: 'Meer en snellere post' },
+  { id: 'overleg', name: 'Overleg & Programma', icon: '☕', desc: 'Overleggen, notulen en Kamerbrieven' },
+  { id: 'archief', name: 'Archief & Kosmos', icon: '🌊', desc: 'Archiveren tot aan de sterren' },
+] as const;
+
+const P5 = { unlock: phase(5), lockText: 'Vereist fase 5' };
+
+// ── Het Loket ──
 const clickUpgrades: UpgradeDef[] = [
-  { id: 'k_tweedestempel', name: 'Tweede Stempel', desc: 'Stempels zijn 2× zo krachtig.', flavor: 'Eén voor de linkerhand, één voor de linkerhand.', kind: 'klik', cost: { paraaf: 100 }, unlock: (s) => s.stats.clicks >= 10, effects: [{ t: 'click', x: 2 }] },
-  { id: 'k_inktkussen', name: 'Inktkussen XL', desc: 'Stempels zijn 2× zo krachtig.', flavor: 'Rijksrood. Goedgekeurd door de inktcommissie.', kind: 'klik', cost: { paraaf: 600 }, unlock: (s) => s.stats.clicks >= 50, effects: [{ t: 'click', x: 2 }] },
-  { id: 'k_doorslag', name: 'Doorslagpapier', desc: 'Elke stempel levert ook 1% van je paraafjes/s op.', flavor: 'Eén keer stempelen, drie keer archiveren.', kind: 'klik', cost: { paraaf: 8_000 }, unlock: (s) => s.stats.clicks >= 150, effects: [{ t: 'clickPps', pct: 0.01 }] },
-  { id: 'k_dubbel', name: 'Stempel met Dubbele Ontgrendeling', desc: 'Stempels zijn 3× zo krachtig.', flavor: 'Veiligheid voorop. Twee handelingen per handeling.', kind: 'klik', cost: { paraaf: 75_000 }, unlock: (s) => s.stats.clicks >= 300, effects: [{ t: 'click', x: 3 }] },
-  { id: 'k_carbon', name: 'Carbonpapier 2.0', desc: 'Elke stempel levert nog eens 2% van je paraafjes/s op.', flavor: 'Nu ook in de cloud. Een papieren cloud.', kind: 'klik', cost: { paraaf: 5_000_000 }, unlock: (s) => s.stats.clicks >= 500, effects: [{ t: 'clickPps', pct: 0.02 }] },
-  { id: 'k_ergo', name: 'Ergonomische Stempel (Arbo-goedgekeurd)', desc: 'Stempels zijn 10× zo krachtig.', flavor: 'Met polssteun, nekmassage en een eigen bedrijfsarts.', kind: 'klik', cost: { paraaf: 2e9 }, unlock: (s) => s.stats.clicks >= 800, effects: [{ t: 'click', x: 10 }] },
-  { id: 'k_drievoud', name: 'Formulier in Drievoud', desc: 'Volledig afgestempelde formulieren leveren 3× zo veel bonus op.', flavor: 'Origineel, kopie, en een kopie van de kopie voor het archief.', kind: 'klik', cost: { paraaf: 5e10 }, unlock: (s) => s.stats.forms >= 200, effects: [{ t: 'formBonus', x: 3 }] },
-  { id: 'k_kwantum', name: 'Kwantumstempel', desc: 'Elke stempel levert nog eens 5% van je paraafjes/s op.', flavor: 'Stempelt alle formulieren in alle universa tegelijk.', kind: 'klik', cost: { paraaf: 1e17 }, unlock: (s) => s.stats.clicks >= 1_500, effects: [{ t: 'clickPps', pct: 0.05 }] },
+  { id: 'k_tweedestempel', branch: 'loket', name: 'Tweede Stempel', desc: 'Stempels 2× zo krachtig.', flavor: 'Eén voor de linkerhand, één voor de linkerhand.', kind: 'klik', cost: { paraaf: 50 }, unlock: (s) => s.stats.clicks >= 10, effects: [{ t: 'click', x: 2 }] },
+  { id: 'k_inktkussen', branch: 'loket', requires: ['k_tweedestempel'], name: 'Inktkussen XL', desc: 'Stempels 3× zo krachtig.', flavor: 'Rijksrood. Goedgekeurd door de inktcommissie.', kind: 'klik', cost: { paraaf: 400 }, effects: [{ t: 'click', x: 3 }] },
+  { id: 'k_doorslag', branch: 'loket', requires: ['k_inktkussen'], name: 'Doorslagpapier', desc: 'Elke stempel levert ook 2% van je paraafjes/s op.', flavor: 'Eén keer stempelen, drie keer archiveren.', kind: 'klik', cost: { paraaf: 5_000 }, effects: [{ t: 'clickPps', pct: 0.02 }] },
+  { id: 'k_dubbel', branch: 'loket', requires: ['k_doorslag'], rank: 2, name: 'Stempel met Dubbele Ontgrendeling', desc: 'Stempels 5× zo krachtig.', flavor: 'Veiligheid voorop. Twee handelingen per handeling.', kind: 'klik', cost: { paraaf: 60_000 }, effects: [{ t: 'click', x: 5 }] },
+  { id: 'k_carbon', branch: 'loket', requires: ['k_dubbel', 'i_excel'], name: 'Carbonpapier 2.0', desc: 'Elke stempel levert nog eens 3% van je paraafjes/s op.', flavor: 'Nu ook in de cloud. Een papieren cloud.', kind: 'klik', cost: { paraaf: 3_000_000 }, effects: [{ t: 'clickPps', pct: 0.03 }] },
+  { id: 'k_ergo', branch: 'loket', requires: ['k_carbon'], rank: 8, name: 'Ergonomische Stempel (Arbo-goedgekeurd)', desc: 'Stempels 10× zo krachtig.', flavor: 'Met polssteun, nekmassage en een eigen bedrijfsarts.', kind: 'klik', cost: { paraaf: 1e9 }, effects: [{ t: 'click', x: 10 }] },
+  { id: 'k_drievoud', branch: 'loket', requires: ['k_ergo', 't_kantlijn_1'], name: 'Formulier in Drievoud', desc: 'Volledig afgestempelde formulieren leveren 3× zo veel bonus op.', flavor: 'Origineel, kopie, en een kopie van de kopie voor het archief.', kind: 'klik', cost: { paraaf: 5e10 }, effects: [{ t: 'formBonus', x: 3 }] },
+  { id: 'k_kwantum', branch: 'loket', requires: ['k_drievoud'], ...P5, name: 'Kwantumstempel', desc: 'Elke stempel levert nog eens 5% van je paraafjes/s op.', flavor: 'Stempelt alle formulieren in alle universa tegelijk.', kind: 'klik', cost: { paraaf: 1e17 }, effects: [{ t: 'clickPps', pct: 0.05 }] },
 ];
 
-// ── Organisatie: meer begeleidingsruimte in de hiërarchie ─────────────
-const rank = (n: number) => (s: GameState) => s.rank >= n;
+// ── Personeel ──
+const personeel: UpgradeDef[] = [
+  { id: 'i_koffie', branch: 'personeel', name: 'Koffieautomaat op Elke Verdieping', desc: 'Alle productie 1,5×.', flavor: 'Investering in het belangrijkste werkoverleg van de dag.', kind: 'innovatie', cost: { paraaf: 300 }, unlock: (s) => (s.gens.stagiair ?? 0) >= 1, effects: [{ t: 'all', x: 1.5 }] },
+  { id: 'i_flexplek', branch: 'personeel', requires: ['i_koffie'], name: 'Flexplekkenbeleid', desc: 'Stagiairs en Juniors 3× zo productief.', flavor: 'Iedereen een vaste flexplek.', kind: 'innovatie', cost: { paraaf: 2_500 }, effects: [{ t: 'gen', id: 'stagiair', x: 3 }, { t: 'gen', id: 'junior', x: 3 }] },
+  { id: 'i_postvak', branch: 'personeel', requires: ['i_flexplek', 'p_1'], name: 'Postvakje IN, Postvakje UIT', desc: 'Alle productie 2×.', flavor: 'En een postvakje "IN BEHANDELING". Dat is het grootste.', kind: 'innovatie', cost: { paraaf: 15_000 }, effects: [{ t: 'all', x: 2 }] },
+  { id: 'i_excel', branch: 'personeel', requires: ['i_postvak', 'k_doorslag'], name: 'Excel-macro (versie_DEFINITIEF_v3_echt)', desc: 'Fase 1-medewerkers 3× zo productief.', flavor: 'Niemand weet hoe hij werkt. Niemand durft hem aan te raken.', kind: 'innovatie', cost: { paraaf: 150_000 }, effects: [{ t: 'phaseGen', phase: 1, x: 3 }] },
+  { id: 'i_synergie2', branch: 'personeel', requires: ['i_excel', 'o_plat'], name: 'Lijn en Staf Verbonden', desc: 'Teamleiders +2% per Senior; Seniors +2% per Junior.', flavor: 'Een organogram met meer lijntjes dan vakjes.', kind: 'innovatie', cost: { paraaf: 3_000_000 }, effects: [{ t: 'syn', id: 'teamleider', per: 'senior', pct: 0.02 }, { t: 'syn', id: 'senior', per: 'junior', pct: 0.02 }] },
+  { id: 'i_lean', branch: 'personeel', requires: ['i_synergie2', 'i_agendatetris'], name: 'Lean-traject (14 maanden)', desc: 'Medewerkers 20% goedkoper.', flavor: 'Alle verspilling eruit. Behalve het traject zelf.', kind: 'innovatie', cost: { paraaf: 1e8, overleg: 20_000 }, effects: [{ t: 'cost', x: 0.8 }] },
+  { id: 'i_agile', branch: 'personeel', requires: ['i_lean', 'o_loopbaan'], rank: 11, name: 'Agile-Waterval Hybride', desc: 'Fase 2- en 3-medewerkers 3× zo productief.', flavor: 'Sprints van twee jaar, met een stand-up van drie uur.', kind: 'innovatie', cost: { paraaf: 5e9, overleg: 500_000 }, effects: [{ t: 'phaseGen', phase: 2, x: 3 }, { t: 'phaseGen', phase: 3, x: 3 }] },
+];
+
+// ── Organisatie: meer begeleidingsruimte in de hiërarchie ──
 const organisatie: UpgradeDef[] = [
-  { id: 'o_assistent', name: 'Managementassistent', desc: 'Jij begeleidt 2 mensen extra direct.', flavor: 'Beheert je agenda, je mail en stiekem ook de afdeling.', kind: 'innovatie', cost: { paraaf: 1_500 }, unlock: rank(1), effects: [{ t: 'spanYou', add: 2 }] },
-  { id: 'o_plat', name: 'Platte Organisatie', desc: 'Elke leidinggevende begeleidt 1 persoon meer.', flavor: 'We schrappen een managementlaag. En richten twee coördinatielagen op.', kind: 'innovatie', cost: { paraaf: 40_000 }, unlock: rank(3), effects: [{ t: 'span', add: 1 }] },
-  { id: 'o_zelfsturend', name: 'Zelfsturende Teams', desc: 'Elke leidinggevende begeleidt 2 personen meer.', flavor: 'De teams sturen zichzelf. De teamleider stuurt een mail dat ze dat goed doen.', kind: 'innovatie', cost: { paraaf: 1_000_000 }, unlock: rank(5), effects: [{ t: 'span', add: 2 }] },
-  { id: 'o_matrix', name: 'Matrixorganisatie', desc: 'Alle begeleidingsruimte ×2. Iedereen heeft voortaan twee leidinggevenden.', flavor: 'Lijn én project. Dus ook twee functioneringsgesprekken per jaar.', kind: 'innovatie', cost: { paraaf: 5e7 }, unlock: rank(8), effects: [{ t: 'spanMult', x: 2 }] },
-  { id: 'o_loopbaan', name: 'Loopbaanpad met Versnelde Doorgroei', desc: 'Doorgroeien kost 75% minder.', flavor: 'Elke maand een nieuwe titel, elk jaar dezelfde stoel.', kind: 'innovatie', cost: { paraaf: 2e8 }, unlock: rank(9), effects: [{ t: 'rankCost', x: 0.25 }] },
-  { id: 'o_agile', name: 'Agile Werken (Tribes, Squads & Chapters)', desc: 'Alle begeleidingsruimte ×3.', flavor: 'De tribe heeft een stand-up over de retro van de refinement.', kind: 'innovatie', cost: { paraaf: 3e12, kamerbrief: 5_000 }, unlock: phase(3), effects: [{ t: 'spanMult', x: 3 }] },
-  { id: 'o_holacratie', name: 'Holacratie', desc: 'Alle begeleidingsruimte ×5. Niemand is de baas, dus iedereen kan onder iedereen.', flavor: 'Je rol is "Cirkel-Verbinder (lead link)". Het staat op je mok.', kind: 'innovatie', cost: { paraaf: 1e16, archief: 10 }, unlock: phase(4), effects: [{ t: 'spanMult', x: 5 }] },
-  { id: 'o_kwantum', name: 'Kwantum-organogram', desc: 'Alle begeleidingsruimte ×1000. Iedereen rapporteert aan iedereen, tegelijk.', flavor: 'Het organogram verandert zodra je ernaar kijkt. Daarom kijkt niemand.', kind: 'innovatie', cost: { paraaf: 1e21, archief: 1e5 }, unlock: phase(5), effects: [{ t: 'spanMult', x: 1000 }] },
+  { id: 'o_assistent', branch: 'organisatie', rank: 1, name: 'Managementassistent', desc: 'Jij begeleidt 2 mensen extra direct.', flavor: 'Beheert je agenda, je mail en stiekem ook de afdeling.', kind: 'innovatie', cost: { paraaf: 1_000 }, effects: [{ t: 'spanYou', add: 2 }] },
+  { id: 'o_plat', branch: 'organisatie', requires: ['o_assistent'], rank: 3, name: 'Platte Organisatie', desc: 'Elke leidinggevende begeleidt 1 persoon meer.', flavor: 'We schrappen een managementlaag. En richten twee coördinatielagen op.', kind: 'innovatie', cost: { paraaf: 30_000 }, effects: [{ t: 'span', add: 1 }] },
+  { id: 'o_zelfsturend', branch: 'organisatie', requires: ['o_plat', 'i_flexplek'], rank: 5, name: 'Zelfsturende Teams', desc: 'Elke leidinggevende begeleidt 2 personen meer.', flavor: 'De teams sturen zichzelf. De teamleider stuurt een mail dat ze dat goed doen.', kind: 'innovatie', cost: { paraaf: 1_000_000 }, effects: [{ t: 'span', add: 2 }] },
+  { id: 'o_matrix', branch: 'organisatie', requires: ['o_zelfsturend', 'i_synergie1'], rank: 8, name: 'Matrixorganisatie', desc: 'Alle begeleidingsruimte ×2. Iedereen heeft voortaan twee leidinggevenden.', flavor: 'Lijn én project. Dus ook twee functioneringsgesprekken per jaar.', kind: 'innovatie', cost: { paraaf: 5e7 }, effects: [{ t: 'spanMult', x: 2 }] },
+  { id: 'o_loopbaan', branch: 'organisatie', requires: ['o_matrix'], rank: 9, name: 'Loopbaanpad met Versnelde Doorgroei', desc: 'Functie-eisen voor doorgroeien 50% lager (paraafjes én resultaten).', flavor: 'Elke maand een nieuwe titel, elk jaar dezelfde stoel.', kind: 'innovatie', cost: { paraaf: 2e8 }, effects: [{ t: 'rankCost', x: 0.5 }] },
+  { id: 'o_agile', branch: 'organisatie', requires: ['o_loopbaan', 't_vliegwiel_0'], name: 'Agile Werken (Tribes, Squads & Chapters)', desc: 'Alle begeleidingsruimte ×3.', flavor: 'De tribe heeft een stand-up over de retro van de refinement.', kind: 'innovatie', cost: { paraaf: 3e12, kamerbrief: 5_000 }, effects: [{ t: 'spanMult', x: 3 }] },
+  { id: 'o_holacratie', branch: 'organisatie', requires: ['o_agile'], rank: 14, name: 'Holacratie', desc: 'Alle begeleidingsruimte ×5. Niemand is de baas, dus iedereen kan onder iedereen.', flavor: 'Je rol is "Cirkel-Verbinder (lead link)". Het staat op je mok.', kind: 'innovatie', cost: { paraaf: 1e16, archief: 10 }, effects: [{ t: 'spanMult', x: 5 }] },
+  { id: 'o_kwantum', branch: 'organisatie', requires: ['o_holacratie'], ...P5, name: 'Kwantum-organogram', desc: 'Alle begeleidingsruimte ×1000. Iedereen rapporteert aan iedereen, tegelijk.', flavor: 'Het organogram verandert zodra je ernaar kijkt. Daarom kijkt niemand.', kind: 'innovatie', cost: { paraaf: 1e21, archief: 1e5 }, effects: [{ t: 'spanMult', x: 1000 }] },
 ];
 
-// ── Innovaties ────────────────────────────────────────────────────────
-const innovaties: UpgradeDef[] = [
-  { id: 'i_koffie', name: 'Koffieautomaat op Elke Verdieping', desc: 'Alle productie +10%.', flavor: 'Investering in het belangrijkste werkoverleg van de dag.', kind: 'innovatie', cost: { paraaf: 2_000 }, unlock: earned(800), effects: [{ t: 'all', x: 1.1 }] },
-  { id: 'i_postvak', name: 'Postvakje IN, Postvakje UIT', desc: 'Alle productie +15%.', flavor: 'En een postvakje "IN BEHANDELING". Dat is het grootste.', kind: 'innovatie', cost: { paraaf: 20_000 }, unlock: earned(8_000), effects: [{ t: 'all', x: 1.15 }] },
-  { id: 'i_flexplek', name: 'Flexplekkenbeleid', desc: 'Stagiairs en Juniors 3× zo productief.', flavor: 'Iedereen een vaste flexplek.', kind: 'innovatie', cost: { paraaf: 50_000 }, unlock: earned(20_000), effects: [{ t: 'gen', id: 'stagiair', x: 3 }, { t: 'gen', id: 'junior', x: 3 }] },
-  { id: 'i_excel', name: 'Excel-macro (versie_DEFINITIEF_v3_echt)', desc: 'Fase 1-medewerkers 2× zo productief.', flavor: 'Niemand weet hoe hij werkt. Niemand durft hem aan te raken.', kind: 'innovatie', cost: { paraaf: 250_000 }, unlock: earned(100_000), effects: [{ t: 'phaseGen', phase: 1, x: 2 }] },
-  { id: 'i_agendatetris', name: 'Agenda-Tetris', desc: 'Overleggen 2× zo snel.', flavor: 'Vrijdagmiddag 16:45 is ook gewoon een tijdslot.', kind: 'innovatie', cost: { paraaf: 1_000_000, overleg: 200 }, unlock: phase(2), effects: [{ t: 'res', res: 'overleg', x: 2 }] },
-  { id: 'i_synergie1', name: 'Integraal Samenwerken', desc: 'Stuurgroepen +2% per Werkgroep.', flavor: 'Iedereen werkt integraal met iedereen samen, integraal.', kind: 'innovatie', cost: { paraaf: 3_000_000, overleg: 1_000 }, unlock: owned('stuurgroep', 5), effects: [{ t: 'syn', id: 'stuurgroep', per: 'werkgroep', pct: 0.02 }] },
-  { id: 'i_synergie2', name: 'Lijn en Staf Verbonden', desc: 'Teamleiders +1% per Senior; Seniors +1% per Junior.', flavor: 'Een organogram met meer lijntjes dan vakjes.', kind: 'innovatie', cost: { paraaf: 5_000_000 }, unlock: owned('teamleider', 10), effects: [{ t: 'syn', id: 'teamleider', per: 'senior', pct: 0.01 }, { t: 'syn', id: 'senior', per: 'junior', pct: 0.01 }] },
-  { id: 'i_vergeff', name: 'Vergadering over Vergaderefficiëntie', desc: 'Overleggen 3× zo snel. Paraafjes +25%.', flavor: 'Conclusie: er moet vaker vergaderd worden over vergaderen.', kind: 'innovatie', cost: { paraaf: 50_000_000, overleg: 20_000 }, unlock: owned('vooroverleg', 1), effects: [{ t: 'res', res: 'overleg', x: 3 }, { t: 'res', res: 'paraaf', x: 1.25 }] },
-  { id: 'i_lean', name: 'Lean-traject (14 maanden)', desc: 'Medewerkers 10% goedkoper.', flavor: 'Alle verspilling eruit. Behalve het traject zelf.', kind: 'innovatie', cost: { paraaf: 2e8, overleg: 50_000 }, unlock: phase(2), effects: [{ t: 'cost', x: 0.9 }] },
-  { id: 'i_agile', name: 'Agile-Waterval Hybride', desc: 'Fase 2- en 3-medewerkers 2× zo productief.', flavor: 'Sprints van twee jaar, met een stand-up van drie uur.', kind: 'innovatie', cost: { paraaf: 5e9, overleg: 500_000 }, unlock: phase(3), effects: [{ t: 'phaseGen', phase: 2, x: 2 }, { t: 'phaseGen', phase: 3, x: 2 }] },
-  { id: 'i_synergie3', name: 'Programmatisch Werken', desc: 'Programmadirecties +3% per Kwartiermaker. IDC\'s +2% per Programmadirectie.', flavor: 'Het programma programmeert het programma.', kind: 'innovatie', cost: { paraaf: 1e11, kamerbrief: 500 }, unlock: owned('programmadirectie', 5), effects: [{ t: 'syn', id: 'programmadirectie', per: 'kwartiermaker', pct: 0.03 }, { t: 'syn', id: 'idc', per: 'programmadirectie', pct: 0.02 }] },
-  { id: 'i_blockchain', name: 'Blockchain-paraaf', desc: 'Alle productie 2×.', flavor: 'Elke paraaf onveranderlijk vastgelegd. Ook de foute. Vooral de foute.', kind: 'innovatie', cost: { paraaf: 5e11, kamerbrief: 2_000 }, unlock: phase(3), effects: [{ t: 'all', x: 2 }] },
-  { id: 'i_beslisnota', name: 'Beslisnota met Beslisnota', desc: 'Kamerbrieven 2× zo snel.', flavor: 'Om te besluiten óf er besloten moet worden.', kind: 'innovatie', cost: { paraaf: 2e12, kamerbrief: 10_000 }, unlock: owned('idc', 1), effects: [{ t: 'res', res: 'kamerbrief', x: 2 }] },
-  { id: 'i_strategisch', name: 'Strategische Heroriëntatie', desc: 'Paraafjes 3×.', flavor: 'We gaan dezelfde kant op, maar dan strategisch.', kind: 'innovatie', cost: { paraaf: 5e13, kamerbrief: 50_000 }, unlock: earned(1e13), effects: [{ t: 'res', res: 'paraaf', x: 3 }] },
-  { id: 'i_rijdend', name: 'Rijdende Archiefkasten met Cruise Control', desc: 'Archief 2× zo snel.', flavor: 'Rijden zelfstandig naar het juiste dossier. Soms naar Zeeland.', kind: 'innovatie', cost: { paraaf: 1e15, archief: 2 }, unlock: phase(4), effects: [{ t: 'res', res: 'archief', x: 2 }] },
-  { id: 'i_gemaal', name: 'Papiergemaal "Ir. D.F. Woudagemaal II"', desc: 'Archief 3× zo snel. Alle productie 1,5×.', flavor: 'Pompt dagelijks 4 miljoen ordners per uur de polder in.', kind: 'innovatie', cost: { paraaf: 5e16, archief: 100 }, unlock: owned('dossierdijk', 10), effects: [{ t: 'res', res: 'archief', x: 3 }, { t: 'all', x: 1.5 }] },
-  { id: 'i_synergie4', name: 'Integraal Waterstaatkundig Archiefbeheer', desc: 'Dijken +3% per Archiefpolder. Deltawerken +2% per Dijk.', flavor: 'Alles hangt met alles samen. Vooral de ordners.', kind: 'innovatie', cost: { paraaf: 2e17, archief: 500 }, unlock: owned('deltawerk', 1), effects: [{ t: 'syn', id: 'dossierdijk', per: 'archiefpolder', pct: 0.03 }, { t: 'syn', id: 'deltawerk', per: 'dossierdijk', pct: 0.02 }] },
-  { id: 'i_nederlandvol', name: 'Nationaal Programma Ruimte voor Archief', desc: 'Alle productie 3×.', flavor: 'Nederland is af. Nu de rest.', kind: 'innovatie', cost: { paraaf: 1e19, archief: 41_543 }, unlock: phase(5), effects: [{ t: 'all', x: 3 }] },
-  { id: 'i_lichtsnelheid', name: 'Formulieren met Lichtsnelheid', desc: 'Fase 5-medewerkers 5× zo productief.', flavor: 'De relativistische tijdsdilatatie geeft ons wat extra ruimte op de termijnen.', kind: 'innovatie', cost: { paraaf: 1e24, archief: 1e6 }, unlock: owned('dyson', 1), effects: [{ t: 'phaseGen', phase: 5, x: 5 }] },
-  { id: 'i_tijdruimte', name: 'Ruimtelijke Ordening (letterlijk)', desc: 'Archief 10×. Paraafjes 5×.', flavor: 'Bestemmingsplan voor de Melkweg. Inspraakavond in de Andromedanevel.', kind: 'innovatie', cost: { paraaf: 1e30, archief: 1e9 }, unlock: owned('zonnestelsel', 5), effects: [{ t: 'res', res: 'archief', x: 10 }, { t: 'res', res: 'paraaf', x: 5 }] },
+// ── Overleg & Programma ──
+const overleg: UpgradeDef[] = [
+  { id: 'i_agendatetris', branch: 'overleg', rank: 3, name: 'Agenda-Tetris', desc: 'Overleggen 2× zo snel.', flavor: 'Vrijdagmiddag 16:45 is ook gewoon een tijdslot.', kind: 'innovatie', cost: { paraaf: 200_000, overleg: 100 }, effects: [{ t: 'res', res: 'overleg', x: 2 }] },
+  { id: 'i_synergie1', branch: 'overleg', requires: ['i_agendatetris'], rank: 5, name: 'Integraal Samenwerken', desc: 'Stuurgroepen +3% per Werkgroep.', flavor: 'Iedereen werkt integraal met iedereen samen, integraal.', kind: 'innovatie', cost: { paraaf: 2_000_000, overleg: 1_000 }, effects: [{ t: 'syn', id: 'stuurgroep', per: 'werkgroep', pct: 0.03 }] },
+  { id: 'i_vergeff', branch: 'overleg', requires: ['i_synergie1', 't_notabene_0'], name: 'Vergadering over Vergaderefficiëntie', desc: 'Overleggen 3× zo snel. Paraafjes 1,5×.', flavor: 'Conclusie: er moet vaker vergaderd worden over vergaderen.', kind: 'innovatie', cost: { paraaf: 3e7, overleg: 20_000 }, effects: [{ t: 'res', res: 'overleg', x: 3 }, { t: 'res', res: 'paraaf', x: 1.5 }] },
+  { id: 'i_blockchain', branch: 'overleg', requires: ['i_vergeff', 'i_agile'], name: 'Blockchain-paraaf', desc: 'Alle productie 2×.', flavor: 'Elke paraaf onveranderlijk vastgelegd. Ook de foute. Vooral de foute.', kind: 'innovatie', cost: { paraaf: 5e11, kamerbrief: 2_000 }, effects: [{ t: 'all', x: 2 }] },
+  { id: 'i_synergie3', branch: 'overleg', requires: ['i_vergeff'], rank: 12, name: 'Programmatisch Werken', desc: "Programmadirecties +3% per Kwartiermaker. IDC's +2% per Programmadirectie.", flavor: 'Het programma programmeert het programma.', kind: 'innovatie', cost: { paraaf: 1e11, kamerbrief: 500 }, effects: [{ t: 'syn', id: 'programmadirectie', per: 'kwartiermaker', pct: 0.03 }, { t: 'syn', id: 'idc', per: 'programmadirectie', pct: 0.02 }] },
+  { id: 'i_beslisnota', branch: 'overleg', requires: ['i_synergie3', 't_luma_0'], rank: 13, name: 'Beslisnota met Beslisnota', desc: 'Kamerbrieven 2× zo snel.', flavor: 'Om te besluiten óf er besloten moet worden.', kind: 'innovatie', cost: { paraaf: 2e12, kamerbrief: 10_000 }, effects: [{ t: 'res', res: 'kamerbrief', x: 2 }] },
+  { id: 'i_strategisch', branch: 'overleg', requires: ['i_blockchain', 'i_beslisnota'], name: 'Strategische Heroriëntatie', desc: 'Paraafjes 3×.', flavor: 'We gaan dezelfde kant op, maar dan strategisch.', kind: 'innovatie', cost: { paraaf: 5e13, kamerbrief: 50_000 }, effects: [{ t: 'res', res: 'paraaf', x: 3 }] },
+];
+
+// ── Archief & Kosmos ──
+const archief: UpgradeDef[] = [
+  { id: 'i_rijdend', branch: 'archief', rank: 14, name: 'Rijdende Archiefkasten met Cruise Control', desc: 'Archief 2× zo snel.', flavor: 'Rijden zelfstandig naar het juiste dossier. Soms naar Zeeland.', kind: 'innovatie', cost: { paraaf: 1e15, archief: 2 }, effects: [{ t: 'res', res: 'archief', x: 2 }] },
+  { id: 'i_gemaal', branch: 'archief', requires: ['i_rijdend', 'i_strategisch'], name: 'Papiergemaal "Ir. D.F. Woudagemaal II"', desc: 'Archief 3× zo snel. Alle productie 1,5×.', flavor: 'Pompt dagelijks 4 miljoen ordners per uur de polder in.', kind: 'innovatie', cost: { paraaf: 5e16, archief: 100 }, effects: [{ t: 'res', res: 'archief', x: 3 }, { t: 'all', x: 1.5 }] },
+  { id: 'i_synergie4', branch: 'archief', requires: ['i_gemaal'], name: 'Integraal Waterstaatkundig Archiefbeheer', desc: 'Dijken +3% per Archiefpolder. Deltawerken +2% per Dijk.', flavor: 'Alles hangt met alles samen. Vooral de ordners.', kind: 'innovatie', cost: { paraaf: 2e17, archief: 500 }, effects: [{ t: 'syn', id: 'dossierdijk', per: 'archiefpolder', pct: 0.03 }, { t: 'syn', id: 'deltawerk', per: 'dossierdijk', pct: 0.02 }] },
+  { id: 'i_nederlandvol', branch: 'archief', requires: ['i_synergie4'], ...P5, name: 'Nationaal Programma Ruimte voor Archief', desc: 'Alle productie 3×.', flavor: 'Nederland is af. Nu de rest.', kind: 'innovatie', cost: { paraaf: 1e19, archief: 41_543 }, effects: [{ t: 'all', x: 3 }] },
+  { id: 'i_lichtsnelheid', branch: 'archief', requires: ['i_nederlandvol', 'a_4'], name: 'Formulieren met Lichtsnelheid', desc: 'Fase 5-medewerkers 5× zo productief.', flavor: 'De relativistische tijdsdilatatie geeft ons wat extra ruimte op de termijnen.', kind: 'innovatie', cost: { paraaf: 1e24, archief: 1e6 }, effects: [{ t: 'phaseGen', phase: 5, x: 5 }] },
+  { id: 'i_tijdruimte', branch: 'archief', requires: ['i_lichtsnelheid'], name: 'Ruimtelijke Ordening (letterlijk)', desc: 'Archief 10×. Paraafjes 5×.', flavor: 'Bestemmingsplan voor de Melkweg. Inspraakavond in de Andromedanevel.', kind: 'innovatie', cost: { paraaf: 1e30, archief: 1e9 }, effects: [{ t: 'res', res: 'archief', x: 10 }, { t: 'res', res: 'paraaf', x: 5 }] },
 ];
 
 // ── Tools — met een knipoog naar onze eigen tools ─────────────────────
@@ -107,8 +126,8 @@ const toolUpgrades: UpgradeDef[] = [
   // Vliegwiel
   tool('vliegwiel', 0, { name: 'Vliegwiel', desc: 'Wervingen, aanbestedingen en compliance-trajecten duren 75% korter.', flavor: 'Zelf bouwen in weken in plaats van inkopen in jaren. De inkoopafdeling is er nog stil van.', cost: { kamerbrief: 150, paraaf: 1e9 }, unlock: phase(3), effects: [{ t: 'tender', x: 0.25 }] }),
   tool('vliegwiel', 1, { name: 'Vliegwiel draait op toeren', desc: 'Vacatures en aanbestedingen starten vanzelf en duren nog eens 80% korter.', flavor: 'De bezwaartermijn loopt nog, maar het vliegwiel draait gewoon door.', cost: { kamerbrief: 3_000 }, effects: [{ t: 'tenderAuto' }, { t: 'tender', x: 0.2 }] }),
-  tool('vliegwiel', 2, { name: 'Vliegwiel bouwt zelf medewerkers', desc: 'Ontgrendelt automatisch aannemen van medewerkers.', flavor: 'Een tool die tools bouwt die medewerkers bouwen. HR is geïnformeerd (via een tool).', cost: { kamerbrief: 40_000, notulen: 1e6 }, effects: [{ t: 'autobuy', what: 'gens' }] }),
-  tool('vliegwiel', 3, { name: 'Vliegwiel bouwt zelf innovaties', desc: 'Ontgrendelt automatisch kopen van innovaties.', flavor: 'Van idee naar livegang in 0,3 seconden. Inclusief DPIA.', cost: { kamerbrief: 1e6, archief: 20 }, effects: [{ t: 'autobuy', what: 'upgrades' }] }),
+  tool('vliegwiel', 2, { name: 'Vliegwiel bouwt zelf medewerkers', desc: 'Vliegwiel werft zelf medewerkers in jouw lagen, van een eigen budget (25% van je productie, extra). Kost jou niets.', flavor: 'Een tool die tools bouwt die medewerkers bouwen. HR is geïnformeerd (via een tool).', cost: { kamerbrief: 40_000, notulen: 1e6 }, effects: [{ t: 'autobuy', what: 'gens' }] }),
+  tool('vliegwiel', 3, { name: 'Vliegwiel Innovatielab', desc: 'Innovaties in de Innovatieboom 25% goedkoper. Alle productie 2×.', flavor: 'Van idee naar livegang in 0,3 seconden. Inclusief DPIA.', cost: { kamerbrief: 1e6, archief: 20 }, effects: [{ t: 'upgradeCost', kind: 'innovatie', x: 0.75 }, { t: 'all', x: 2 }] }),
   tool('vliegwiel', 4, { name: 'Vliegwiel levert stroom aan het ministerie', desc: 'Alle productie 3×. Medewerkers 25% goedkoper.', flavor: 'Het draait zo hard dat het hele gebouw er op loopt. Groene energie, eigen beheer.', cost: { kamerbrief: 1e8, archief: 5e4 }, effects: [{ t: 'all', x: 3 }, { t: 'cost', x: 0.75 }] }),
 ];
 
@@ -151,7 +170,13 @@ const verdiend: UpgradeDef[] = [
   { id: 'x_inwerk', name: 'Inwerkprogramma Stagiairs', desc: 'Stagiairs zijn 3× zo productief.', flavor: 'Koffieautomaat, printercode, en waar de stempels liggen.', kind: 'klik', cost: {}, unlock: () => false, effects: [{ t: 'gen', id: 'stagiair', x: 3 }] },
 ];
 
-export const UPGRADES: UpgradeDef[] = [...clickUpgrades, ...organisatie, ...innovaties, ...POST_UPGRADES, ...toolUpgrades, ...autonomie, ...finale, ...verdiend];
+// Diepere stappen in de boom zijn investeringen: daar spaar je voor (de startpunten blijven goedkoop).
+const TREE_COST = 3;
+for (const u of [...clickUpgrades, ...personeel, ...organisatie, ...overleg, ...archief, ...POST_UPGRADES]) {
+  if (u.requires?.length && u.cost.paraaf) u.cost = { ...u.cost, paraaf: u.cost.paraaf * TREE_COST };
+}
+
+export const UPGRADES: UpgradeDef[] = [...clickUpgrades, ...personeel, ...organisatie, ...overleg, ...archief, ...POST_UPGRADES, ...toolUpgrades, ...autonomie, ...finale, ...verdiend];
 export const UPGRADE_BY_ID: Record<string, UpgradeDef> = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
 
 export { has };

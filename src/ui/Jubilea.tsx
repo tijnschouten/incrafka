@@ -54,13 +54,10 @@ export function Settings() {
         <fieldset>
           <legend>Automatisering</legend>
           <label className={rates.mods.autobuyGens ? '' : 'muted'}>
-            <input type="checkbox" disabled={!rates.mods.autobuyGens} checked={s.settings.autobuyGens} onChange={(e) => actions.setting('autobuyGens', e.target.checked)} /> Automatisch
-            medewerkers aannemen {rates.mods.autobuyGens ? '' : '(nog niet ontgrendeld)'}
+            <input type="checkbox" disabled={!rates.mods.autobuyGens} checked={s.settings.autobuyGens} onChange={(e) => actions.setting('autobuyGens', e.target.checked)} /> Vliegwiel
+            werft zelf medewerkers (gratis, van een eigen budget) {rates.mods.autobuyGens ? '' : '(nog niet ontgrendeld)'}
           </label>
-          <label className={rates.mods.autobuyUpgrades ? '' : 'muted'}>
-            <input type="checkbox" disabled={!rates.mods.autobuyUpgrades} checked={s.settings.autobuyUpgrades} onChange={(e) => actions.setting('autobuyUpgrades', e.target.checked)} />{' '}
-            Automatisch innovaties doorvoeren {rates.mods.autobuyUpgrades ? '' : '(nog niet ontgrendeld)'}
-          </label>
+          <p className="hint">Innovaties en promoties gaan nooit automatisch: je paraafjes zijn van jou.</p>
         </fieldset>
         <fieldset>
           <legend>Weergave</legend>
