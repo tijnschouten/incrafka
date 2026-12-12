@@ -1,0 +1,208 @@
+import { useEffect, useMemo, useState } from 'react';
+import { EVENT_BY_ID } from '../data/events';
+import { FORMATIE_SECONDS } from '../data/prestige';
+import { KAFKA_QUOTES, TICKER } from '../data/ticker';
+import { fmt, fmtTime } from '../engine/format';
+import { actions } from '../store';
+import { Bar, useS } from './common';
+import { Pasfoto, randomAvatar } from './Pasfoto';
+
+export function EventPopup() {
+  const { s } = useS();
+  if (!s.event) return null;
+  const ev = EVENT_BY_ID[s.event.id];
+  if (!ev) return null;
+  const total = s.event.id === 'voorwaarden' ? 20 : 13;
+  return (
+    <div className={`event ${ev.good ? 'good' : 'bad'}`} style={{ left: `${s.event.x * 100}%`, top: `${s.event.y * 100}%` }} role="alertdialog" aria-label={ev.title}>
+      <div className="event-title">{ev.title}</div>
+      <div className="event-text">{ev.text}</div>
+      <button className="btn big" onClick={actions.clickEvent}>
+        {ev.button}
+      </button>
+      <Bar value={s.event.left} max={total} kind="thin" />
+    </div>
+  );
+}
+
+export function Notices() {
+  const { s } = useS();
+  useEffect(() => {
+    if (!s.notices.length) return;
+    const oldest = s.notices[0];
+    const t = setTimeout(() => actions.dismissNotice(oldest.id), Math.max(500, 7000 - (Date.now() - oldest.at)));
+    return () => clearTimeout(t);
+  }, [s.notices.length, s.notices[0]?.id]);
+  return (
+    <div className="notices" aria-live="polite">
+      {s.notices.map((nt) => (
+        <div key={nt.id} className={`notice ${nt.kind}`} onClick={() => actions.dismissNotice(nt.id)}>
+          {nt.kind === 'achievement' && <span className="notice-medal">🏅</span>}
+          {nt.text}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Ticker() {
+  const { s } = useS();
+  const items = useMemo(() => {
+    const pool = [...(TICKER[s.phase] ?? TICKER[1])];
+    if (s.phase >= 3) pool.push(...KAFKA_QUOTES);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool;
+  }, [s.phase]);
+  return (
+    <footer className="ticker" aria-label="Intranet-nieuws">
+      <span className="ticker-label">Intranet</span>
+      <div className="ticker-track">
+        <div className={`ticker-move ${s.settings.reducedMotion ? 'still' : ''}`} key={s.phase}>
+          {items.map((t, i) => (
+            <span key={i} className="ticker-item">
+              {t}
+            </span>
+          ))}
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+export function Formatie() {
+  const { s } = useS();
+  if (s.formatie <= 0) return null;
+  const lines = [
+    'De informateur voert verkennende gesprekken.',
+    'Er wordt gesproken over de vraag of er gesproken kan worden.',
+    'Een formateur is aangezocht. Hij denkt erover na.',
+    'Het regeerakkoord is bijna af. Er moet nog een bijlage bij.',
+    'Bordesscène wordt geoefend.',
+  ];
+  const idx = Math.min(lines.length - 1, Math.floor(((FORMATIE_SECONDS - s.formatie) / FORMATIE_SECONDS) * lines.length));
+  return (
+    <div className="formatie-banner" role="status">
+      <div className="modal formatie">
+        <h2>Formatie</h2>
+        <p>Het kabinet is gevallen. Er wordt geformeerd. Alleen lopende zaken gaan door.</p>
+        <p className="upg-flavor">{lines[idx]}</p>
+        <Bar value={FORMATIE_SECONDS - s.formatie} max={FORMATIE_SECONDS} label={`Nog ${Math.ceil(s.formatie)} dagen (seconden)`} />
+        <p className="hint">Tip: besteed je coalitieakkoorden alvast in het tabblad Kabinet.</p>
+      </div>
+    </div>
+  );
+}
+
+export function Intro() {
+  const { s } = useS();
+  const seen = s.settings.introSeen;
+  // Nieuwe ambtenaar: begin met een willekeurige pasfoto (aan te passen in de brief)
+  useEffect(() => {
+    if (!seen) actions.setting('avatar', randomAvatar());
+  }, [seen]);
+  if (seen) return null;
+  return (
+    <div className="modal-bg">
+      <div className="modal letter">
+        <div className="letter-head">
+          <div className="seal small"><span>IenW</span></div>
+          <div>
+            <b>Ministerie van Indieningen en Wachttijden</b>
+            <div className="hint">Directie Personeel, Organisatie en Nog Meer Organisatie</div>
+          </div>
+        </div>
+        <p className="letter-meta">
+          Kenmerk: IenW/2026/AANST-0001 · Betreft: uw aanstelling · Bijlage(n): 47
+        </p>
+        <p>Geachte heer/mevrouw B. Ureaucraat,</p>
+        <p>
+          Met genoegen delen wij u mede dat u per heden bent aangesteld als <b>Medior Beleidsmedewerker, schaal 10</b>. U bent verantwoordelijk
+          voor het parafen van formulieren. Ieder paraafje telt. Letterlijk: wij tellen ze.
+        </p>
+        <p>
+          Met uw paraafjes kunt u collega's aannemen (uiteraard alleen onder uw eigen functie), doorgroeien naar steeds hogere functies en innovaties doorvoeren. Verwacht u gaandeweg werkgroepen, programma's, een
+          Archiefdelta en mogelijk een lichte schaalvergroting van het universum.
+        </p>
+        <p className="pf-intro">
+          <b>Bijlage 1 van 47: uw pasfoto voor de personeelspas.</b> Kiest u zelf, of laat het lot beslissen. U kunt dit later wijzigen
+          onder ⚙️ (na goedkeuring door de pasjescommissie).
+        </p>
+        <Pasfoto />
+        <p>Wij wensen u een productieve loopbaan, en fijne feestdagen.</p>
+        <p>
+          Hoogachtend,
+          <br />
+          <i>De Secretaris-Generaal (namens deze, ter vervanging van)</i>
+        </p>
+        <button className="btn big" onClick={() => actions.setting('introSeen', true)}>
+          Ik aanvaard de aanstelling ✍️
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function Ending() {
+  const { s } = useS();
+  const [step, setStep] = useState(0);
+  if (!s.ended || s.endSeen) return null;
+  const n = s.settings.notation;
+  const steps = [
+    <>
+      <p>Je loopt met Het Ultieme Formulier door de gang. Het is een lange gang. Aan het einde is een loket.</p>
+      <p>Voor het loket staat een portier.</p>
+    </>,
+    <>
+      <p>"Ik kom dit formulier indienen," zeg je. "Het formulier dat alle formulieren overbodig maakt."</p>
+      <p>De portier knikt vriendelijk. "Dat kan," zegt hij. "Maar nu nog niet."</p>
+    </>,
+    <>
+      <p>Je wacht. Je overlegt. Je notuleert. Je archiveert het zonnestelsel. Je wacht nog wat.</p>
+      <p>
+        Tenslotte vraag je: "Iedereen wil toch een formulier indienen. Hoe kan het dat ik, al die tijd, de enige ben die hier stond?"
+      </p>
+    </>,
+    <>
+      <p>
+        De portier glimlacht. "Hier kon niemand anders binnenkomen, want dit loket was alleen voor jou bestemd. Ik ga het nu sluiten."
+      </p>
+      <p className="stamp-final">UW AANVRAAG IS IN BEHANDELING GENOMEN</p>
+      <p className="hint">Wij streven ernaar u binnen zes tot acht weken te informeren. Deze termijn kan eenmalig worden verlengd. En daarna nog eens.</p>
+    </>,
+  ];
+  return (
+    <div className="modal-bg ending-bg">
+      <div className="modal ending">
+        <h2>Voor de Wet</h2>
+        {steps[step]}
+        {step < steps.length - 1 ? (
+          <button className="btn big" onClick={() => setStep(step + 1)}>
+            Verder…
+          </button>
+        ) : (
+          <>
+            <div className="end-stats">
+              <div>Tijd ingeklokt: <b>{fmtTime(s.stats.playTime)}</b></div>
+              <div>Paraafjes gezet: <b>{fmt(s.resLife.paraaf, n)}</b></div>
+              <div>Formulieren afgehandeld: <b>{fmt(s.stats.forms, n)}</b></div>
+              <div>Reorganisaties: <b>{s.reorgs}</b> · Kabinetten: <b>{s.kabinetten}</b></div>
+              <div>Tickets bij MegaSoft: <b>{s.stats.ticketsFiled}</b> (beantwoord: 0)</div>
+            </div>
+            <p>Bedankt voor je inzet dit jaar. Echt. Zonder gekheid. 🎄</p>
+            <div className="row center">
+              <button className="btn big danger" onClick={actions.bezwaar}>
+                Bezwaar maken (opnieuw, alles ×5)
+              </button>
+              <button className="btn big" onClick={actions.continueAfterEnd}>
+                Gewoon doorwerken
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

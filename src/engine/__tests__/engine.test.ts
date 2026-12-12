@@ -1,0 +1,282 @@
+import { describe, expect, it } from 'vitest';
+import { GEN_BY_ID } from '../../data/generators';
+import { SKILLS } from '../../data/skilltree';
+import { UPGRADES, UPGRADE_BY_ID } from '../../data/upgrades';
+import {
+  handleMail, promote, spawnMail, tickInbox, delegateHires, canBuyGen, buyGen, buySkill, buyUpgrade, upgradeAvailable, kabinetswissel, reorganize, respec, stamp, startTender,
+} from '../actions';
+import { computeMods, computeRates, delegatedTo, directReports, hireRoom, yourSpan, genCost, maxAffordable, milestoneCount, reorgGain } from '../formulas';
+import { fmt } from '../format';
+import { deserialize, exportSave, importSave, serialize } from '../save';
+import { initialState } from '../state';
+import { tick } from '../tick';
+
+describe('kosten', () => {
+  it('bulk-kosten zijn de som van losse aankopen', () => {
+    const g = GEN_BY_ID.junior;
+    const m = computeMods(initialState());
+    let sum = 0;
+    for (let i = 0; i < 10; i++) sum += genCost(g, 5 + i, 1, m);
+    expect(genCost(g, 5, 10, m)).toBeCloseTo(sum, 6);
+  });
+  it('maxAffordable past precies in het budget', () => {
+    const g = GEN_BY_ID.stagiair;
+    const m = computeMods(initialState());
+    const n = maxAffordable(g, 3, 10_000, m);
+    expect(genCost(g, 3, n, m)).toBeLessThanOrEqual(10_000);
+    expect(genCost(g, 3, n + 1, m)).toBeGreaterThan(10_000);
+  });
+  it('mijlpalen', () => {
+    expect(milestoneCount(4)).toBe(0);
+    expect(milestoneCount(5)).toBe(1);
+    expect(milestoneCount(100)).toBe(5);
+  });
+});
+
+describe('spelverloop', () => {
+  it('stempelen levert paraafjes en handelt formulieren af', () => {
+    const s = initialState();
+    const boxes = s.form.boxes;
+    for (let i = 0; i < boxes; i++) stamp(s, computeRates(s));
+    expect(s.stats.forms).toBe(1);
+    expect(s.res.paraaf).toBeGreaterThan(boxes);
+  });
+  it('medewerkers produceren', () => {
+    const s = initialState();
+    s.res.paraaf = 1000;
+    s.resRun.paraaf = 1000;
+    const m = computeMods(s);
+    expect(buyGen(s, 'stagiair', m, 10)).toBe(5); // jij begeleidt er 5
+    const before = s.res.paraaf;
+    tick(s, 10, { rand: () => 0.5 });
+    expect(s.res.paraaf).toBeGreaterThan(before);
+  });
+  it('aanbesteding moet eerst gegund worden', () => {
+    const s = initialState();
+    s.res.paraaf = s.resRun.paraaf = 1e6;
+    s.rank = 1;
+    const m = computeMods(s);
+    expect(buyGen(s, 'nietmachine', m, 1)).toBe(0);
+    expect(startTender(s, 'nietmachine', m)).toBe(true);
+    for (let i = 0; i < 40; i++) tick(s, 0.5, { rand: () => 0.99 });
+    expect(s.tenderDone.nietmachine).toBe(true);
+    expect(buyGen(s, 'nietmachine', computeMods(s), 1)).toBe(1);
+  });
+  it('upgrades vermenigvuldigen', () => {
+    const s = initialState();
+    s.stats.clicks = 10;
+    s.res.paraaf = s.resRun.paraaf = 1e6;
+    const before = computeRates(s).clickValue;
+    expect(buyUpgrade(s, 'k_tweedestempel', computeMods(s))).toBe(true);
+    expect(computeRates(s).clickValue).toBeCloseTo(before * 2, 6);
+  });
+  it('alle upgrade-ids zijn uniek', () => {
+    expect(new Set(UPGRADES.map((u) => u.id)).size).toBe(UPGRADES.length);
+  });
+  it('skill tree: vereisten en wederzijdse uitsluiting', () => {
+    const s = initialState();
+    s.sv = 1000;
+    expect(buySkill(s, 'b1')).toBe(false);
+    expect(buySkill(s, 'root')).toBe(true);
+    expect(buySkill(s, 'u1')).toBe(true);
+    expect(buySkill(s, 'u2')).toBe(true);
+    expect(buySkill(s, 'u3a')).toBe(true);
+    expect(buySkill(s, 'u3b')).toBe(false);
+    expect(buySkill(s, 'u4')).toBe(true);
+    expect(buySkill(s, 'k1')).toBe(false); // tak nog niet ontgrendeld
+    for (const n of SKILLS) for (const r of n.requires) for (const x of r.split('|')) expect(SKILLS.some((k) => k.id === x)).toBe(true);
+  });
+});
+
+describe('bureaus en postvak', () => {
+  it('hiërarchie: jij begeleidt 5, junioren nemen stagiairs over', () => {
+    const s = initialState();
+    s.res.paraaf = s.resRun.paraaf = 1e9;
+    const m = computeMods(s);
+    expect(yourSpan(s, m)).toBe(5);
+    expect(buyGen(s, 'stagiair', m, 25)).toBe(5); // jij zit vol
+    expect(buyGen(s, 'stagiair', m, 1)).toBe(0);
+    expect(buyGen(s, 'junior', m, 1)).toBe(1); // neemt 4 stagiairs over
+    expect(directReports(s, m)).toBe(2); // 1 junior + 1 stagiair zonder begeleider
+    expect(hireRoom(s, GEN_BY_ID.stagiair, m)).toBe(3);
+  });
+  it('hiërarchie: je mag alleen aannemen wat onder je functie valt', () => {
+    const s = initialState();
+    s.res.paraaf = s.resRun.paraaf = 1e9;
+    s.phase = 1;
+    s.tenderDone.senior = true;
+    const m = computeMods(s);
+    expect(buyGen(s, 'senior', m, 1)).toBe(0);
+    expect(promote(s, m)).toBe(true);
+    expect(promote(s, m)).toBe(true);
+    expect(s.rank).toBe(2);
+    expect(buyGen(s, 'senior', m, 1)).toBe(1);
+  });
+  it('postvak: goed afhandelen levert op en bouwt combo, fout stuurt retour', () => {
+    const s = initialState();
+    const seq = [0.1, 0.5];
+    let i = 0;
+    spawnMail(s, () => seq[i++ % 2]);
+    spawnMail(s, () => seq[i++ % 2]);
+    const r = computeRates(s);
+    const first = s.inbox.items[0];
+    const ok = handleMail(s, first.action, r)!;
+    expect(ok.ok).toBe(true);
+    expect(s.res.paraaf).toBeGreaterThan(0);
+    expect(s.inbox.combo).toBe(1);
+    const second = s.inbox.items[0];
+    const bad = handleMail(s, ((second.action + 1) % 3) as 0 | 1 | 2, r)!;
+    expect(bad.ok).toBe(false);
+    expect(s.inbox.combo).toBe(0);
+    expect(s.inbox.returning).toHaveLength(1);
+  });
+  it('postvak: automatisering pakt nooit het stuk dat jij bovenaan ziet', () => {
+    const s = initialState();
+    s.upgrades.pa_1 = true; // secretariaat
+    for (let i = 0; i < 5; i++) spawnMail(s, () => 0.3);
+    const front = s.inbox.items[0].id;
+    s.inbox.nextIn = 1e9;
+    for (let i = 0; i < 200; i++) tickInbox(s, 0.5, computeRates(s));
+    expect(s.inbox.items).toHaveLength(1);
+    expect(s.inbox.items[0].id).toBe(front);
+  });
+  it('hiërarchie: als senior nemen je junioren zelf stagiairs aan', () => {
+    const s = initialState();
+    s.res.paraaf = s.resRun.paraaf = 1e9;
+    expect(delegatedTo(s, 'stagiair')).toBe(null);
+    s.rank = 1; // Senior Beleidsmedewerker
+    expect(delegatedTo(s, 'stagiair')).toBe('junior');
+    expect(delegatedTo(s, 'junior')).toBe(null);
+    expect(canBuyGen(s, 'stagiair')).toBe(false);
+    s.gens.junior = 3;
+    const before = s.res.paraaf;
+    for (let i = 0; i < 10; i++) delegateHires(s, computeMods(s), 1, 1000);
+    expect(s.gens.stagiair).toBe(3 * 4); // precies tot de span van de junioren
+    expect(s.res.paraaf).toBe(before); // niet jouw budget
+  });
+  it('nieuwe tool werkt pas na het compliance-traject', () => {
+    const s = initialState();
+    s.phase = 2;
+    s.res.paraaf = s.resRun.paraaf = 1e7;
+    s.res.overleg = s.resRun.overleg = 1e4;
+    expect(buyUpgrade(s, 't_kantlijn_0', computeMods(s))).toBe(true);
+    expect(computeMods(s).autoClick).toBe(0);
+    expect(upgradeAvailable(s, UPGRADE_BY_ID.t_kantlijn_1)).toBe(false);
+    for (let i = 0; i < 100; i++) tick(s, 1, { rand: () => 0.99 });
+    expect(s.compliance.t_kantlijn_0).toBeUndefined();
+    expect(computeMods(s).autoClick).toBeGreaterThan(0);
+  });
+  it('eerste collega opent het postvak met het inwerkprogramma', () => {
+    const s = initialState();
+    s.res.paraaf = s.resRun.paraaf = 100;
+    tickInbox(s, 60, computeRates(s));
+    expect(s.inbox.items).toHaveLength(0); // nog geen post zonder collega's
+    expect(buyGen(s, 'stagiair', computeMods(s), 1)).toBe(1);
+    expect(s.inbox.items[0].special).toBe('inwerk');
+    const before = computeRates(s).genProd.stagiair;
+    handleMail(s, 0, computeRates(s));
+    expect(s.upgrades.x_inwerk).toBe(true);
+    expect(computeRates(s).genProd.stagiair).toBeCloseTo(before * 3, 6);
+  });
+  it('leidinggevenden werven ook met weinig productie binnen een paar seconden', () => {
+    const s = initialState();
+    s.rank = 1;
+    s.gens.junior = 1;
+    for (let i = 0; i < 20; i++) delegateHires(s, computeMods(s), 0.5, 0.1);
+    expect(s.gens.stagiair).toBe(4);
+  });
+  it('vendor lock-in: zelf hosten helpt niet', () => {
+    const s = initialState();
+    s.skills.d3b = true;
+    expect(computeRates(s).cut).toBe(0);
+    s.activeChallenge = 'c_vendorlock';
+    expect(computeRates(s).cut).toBeCloseTo(0.6, 6);
+  });
+  it('werkflow verhoogt de stempelwaarde bij snel stempelen', () => {
+    const s = initialState();
+    const r = computeRates(s);
+    const a = stamp(s, r, 0).value;
+    const b = stamp(s, r, 0.2).value;
+    expect(b).toBeGreaterThan(a);
+    const c = stamp(s, r, 5).value;
+    expect(c).toBe(a);
+  });
+});
+
+describe('prestige', () => {
+  it('reorganisatie reset de run en bewaart meta-voortgang', () => {
+    const s = initialState();
+    s.res.paraaf = s.resRun.paraaf = s.resLife.paraaf = 1e12;
+    s.gens.junior = 50;
+    s.upgrades.k_tweedestempel = true;
+    s.achievements.a_eerste = 1;
+    const gainSv = reorgGain(s, computeMods(s));
+    expect(gainSv).toBeGreaterThan(0);
+    expect(reorganize(s)).toBe(gainSv);
+    expect(s.res.paraaf).toBe(0);
+    expect(s.gens.junior).toBeUndefined();
+    expect(s.upgrades.k_tweedestempel).toBeUndefined();
+    expect(s.achievements.a_eerste).toBe(1);
+    expect(s.sv).toBe(gainSv);
+    expect(s.resLife.paraaf).toBe(1e12);
+  });
+  it('herbeoordeling geeft punten terug', () => {
+    const s = initialState();
+    s.sv = 10;
+    buySkill(s, 'root');
+    buySkill(s, 'b1');
+    respec(s);
+    expect(s.sv).toBe(10);
+    expect(Object.keys(s.skills)).toHaveLength(0);
+  });
+  it('kabinetswissel geeft coalitieakkoorden en reset het functiehuis', () => {
+    const s = initialState();
+    s.phase = 5;
+    s.resRun.paraaf = 1e20;
+    s.skills.root = true;
+    s.sv = 5;
+    s.svTotal = 50;
+    expect(kabinetswissel(s)).toBeGreaterThan(0);
+    expect(s.ca).toBeGreaterThan(0);
+    expect(s.svTotal).toBe(0);
+    expect(s.skills).toEqual({});
+    expect(s.formatie).toBeGreaterThan(0);
+  });
+});
+
+describe('opslaan', () => {
+  it('round-trip', () => {
+    const s = initialState();
+    s.res.paraaf = 1234;
+    s.gens.stagiair = 7;
+    s.skills.root = true;
+    const back = deserialize(serialize(s));
+    expect(back.res.paraaf).toBe(1234);
+    expect(back.gens.stagiair).toBe(7);
+    expect(back.skills.root).toBe(true);
+    expect(importSave(exportSave(s)).gens.stagiair).toBe(7);
+  });
+  it('oude/onvolledige saves worden aangevuld', () => {
+    const back = deserialize(JSON.stringify({ res: { paraaf: 5 }, settings: { notation: 'sci' } }));
+    expect(back.res.paraaf).toBe(5);
+    expect(back.res.archief).toBe(0);
+    expect(back.settings.notation).toBe('sci');
+    expect(back.settings.buyAmount).toBe(1);
+    expect(back.stats.clicks).toBe(0);
+  });
+});
+
+describe('notatie', () => {
+  it('Nederlandse getalnamen (lange schaal)', () => {
+    expect(fmt(999)).toBe('999');
+    expect(fmt(12_345)).toBe('12.345');
+    expect(fmt(1.5e6)).toBe('1,50 miljoen');
+    expect(fmt(2e9)).toBe('2,00 miljard');
+    expect(fmt(3e12)).toBe('3,00 biljoen');
+    expect(fmt(4e15)).toBe('4,00 biljard');
+    expect(fmt(1e18)).toBe('1,00 triljoen');
+  });
+  it('wetenschappelijk', () => {
+    expect(fmt(1.5e20, 'sci')).toBe('1,50e20');
+  });
+});

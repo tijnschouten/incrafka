@@ -1,0 +1,137 @@
+import { AREAS } from '../data/phases';
+import { TOOL_LINES, UPGRADES } from '../data/upgrades';
+import { upgradeAvailable, upgradeBlocked } from '../engine/actions';
+import { canAfford, complianceTime, upgradeCost } from '../engine/formulas';
+import { fmt, fmtTime } from '../engine/format';
+import { actions } from '../store';
+import { Bar, CostView, Panel, useS } from './common';
+
+const STEPS = ['DPIA opstellen', 'BIO-toets', 'Toets door de CIO-office', 'Archiefwet-check', 'Toegankelijkheidsaudit', 'Go/no-go-overleg', 'Go/no-go-overleg over het go/no-go-overleg'];
+
+/** Het (automatische) compliance-traject van een nieuwe tool. */
+export function Compliance({ id }: { id: string }) {
+  const { s, rates } = useS();
+  const total = complianceTime(rates.mods);
+  const left = s.compliance[id] ?? 0;
+  const done = Math.min(1, Math.max(0, 1 - left / total));
+  const step = STEPS[Math.min(STEPS.length - 1, Math.floor(done * STEPS.length))];
+  return (
+    <div className="compliance">
+      <div className="compliance-label">🛡️ Compliance-traject: {step}…</div>
+      <Bar value={done} max={1} label={`nog ${fmtTime(left)} · gaat vanzelf`} />
+    </div>
+  );
+}
+
+function Line({ line }: { line: string }) {
+  const { s, rates } = useS();
+  const tiers = UPGRADES.filter((u) => u.line === line);
+  return (
+    <ol className="tiers">
+      {tiers.map((u, i) => {
+        const owned = !!s.upgrades[u.id];
+        const avail = upgradeAvailable(s, u);
+        const prevOwned = i === 0 || !!s.upgrades[tiers[i - 1].id];
+        if (!owned && !prevOwned) {
+          return (
+            <li key={u.id} className="tier hidden">
+              <span className="tier-n">{i + 1}</span> <i>Nog in de backlog…</i>
+            </li>
+          );
+        }
+        const cost = upgradeCost(u, rates.mods);
+        const blocked = upgradeBlocked(s, u);
+        const afford = avail && canAfford(s, cost) && !blocked;
+        return (
+          <li key={u.id} className={`tier ${owned ? 'owned' : avail ? 'avail' : 'locked'}`}>
+            <span className="tier-n">{owned ? '✓' : i + 1}</span>
+            <div className="tier-main">
+              <b>{u.name}</b>
+              <div className="tier-desc">{u.desc}</div>
+              {u.flavor && <div className="upg-flavor">{u.flavor}</div>}
+            </div>
+            {owned && s.compliance[u.id] > 0 && <Compliance id={u.id} />}
+            {!owned && (
+              <button className="btn buy" disabled={!afford} onClick={() => actions.buyUpgrade(u.id)} title={blocked ?? undefined}>
+                {avail ? (i === 0 ? 'In gebruik nemen' : 'Uitrollen') : 'Nog niet beschikbaar'}
+                <CostView cost={cost} s={s} />
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function Tools() {
+  const { s } = useS();
+  return (
+    <Panel title="Informatievoorziening" sub="Onze eigen tools. Zelf gebouwd, zelf beheerd, zelf geprezen.">
+      <div className="tools">
+        {TOOL_LINES.map((t) => {
+          const unlocked = s.phase >= t.phase;
+          const level = UPGRADES.filter((u) => u.line === t.id && s.upgrades[u.id]).length;
+          return (
+            <div key={t.id} className={`tool ${unlocked ? '' : 'locked'}`}>
+              <div className="tool-head">
+                <span className="tool-icon">{t.icon}</span>
+                <div>
+                  <div className="tool-name">{t.name}</div>
+                  <div className="tool-tag">{t.tagline}</div>
+                </div>
+                <span className="tool-level">{level}/5</span>
+              </div>
+              {unlocked ? <Line line={t.id} /> : <p className="empty">Beschikbaar vanaf fase {t.phase}. Het projectplan is in de maak.</p>}
+            </div>
+          );
+        })}
+      </div>
+    </Panel>
+  );
+}
+
+export function Autonomie() {
+  const { rates } = useS();
+  return (
+    <Panel title="Digitale Autonomie" sub="Stap voor stap minder afhankelijk van MegaSoft Kantoor 365™ (de Cloud van Elders).">
+      <div className="autonomy-intro">
+        <div className="dep-big">
+          <div className="dep-big-val">{rates.dep}%</div>
+          <div>afhankelijk</div>
+        </div>
+        <div>
+          <p>
+            MegaSoft houdt <b>{Math.round(rates.cut * 100)}%</b> van al je productie in als licentieafdracht
+            {rates.mods.noCut && ' (niet meer: je host alles zelf!)'}.
+            {rates.dep > 40 && !rates.mods.noOutage && ' Ook kunnen er storingen optreden in verre datacenters.'}
+          </p>
+          <p className="upg-flavor">
+            Iedere stap richting soevereiniteit maakt het ministerie sterker. En een stuk Hollandser.
+          </p>
+          <Bar value={100 - rates.dep} max={100} label={`${100 - rates.dep}% autonoom`} kind="good" />
+        </div>
+      </div>
+      <Line line="autonomie" />
+    </Panel>
+  );
+}
+
+export function ArchiveProgress() {
+  const { s } = useS();
+  const n = s.settings.notation;
+  if (s.phase < 4) return null;
+  const next = AREAS.find((a) => s.resRun.archief < a.km2) ?? AREAS[AREAS.length - 1];
+  const done = AREAS.filter((a) => s.resRun.archief >= a.km2);
+  const pct = Math.min(100, (s.resRun.archief / next.km2) * 100);
+  return (
+    <div className="archive-progress">
+      <h3>🌊 Archiefdelta</h3>
+      {done.length > 0 && <div className="area-done">Volledig gearchiveerd: {done.map((a) => a.name).join(', ')}</div>}
+      <div className="area">
+        <span>{next.name}</span>
+        <Bar value={s.resRun.archief} max={next.km2} label={`${pct < 0.01 ? '<0,01' : fmt(pct, n, true)}% bedekt met dossiers`} kind="water" />
+      </div>
+    </div>
+  );
+}
