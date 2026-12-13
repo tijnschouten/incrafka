@@ -5,7 +5,7 @@ import { applyOffline, tick } from './engine/tick';
 import { SAVE_KEY, clearLocal, exportSave, importSave, loadLocal, saveLocal } from './engine/save';
 import { initialState, newForm, notify } from './engine/state';
 import type { GameState, ResId } from './engine/types';
-import { fmtTime } from './engine/format';
+import { fmt, fmtTime } from './engine/format';
 import { emit } from './fx/bus';
 import { setSoundEnabled } from './fx/sound';
 import { resetWatch, watch } from './fx/watch';
@@ -30,13 +30,20 @@ interface Store {
   act: <T>(fn: (s: GameState) => T) => T;
 }
 
+/** "Welkom terug" met wat je organisatie in je afwezigheid deed. */
+function welcomeBack(simulated: number, away: number, gained: number): string {
+  const capped = away > simulated + 60 ? ` (je organisatie werkt hooguit ${fmtTime(simulated)} door zonder jou)` : '';
+  return `Welkom terug! Terwijl je weg was (${fmtTime(away)}) zette je organisatie ${fmt(gained, 'nl')} paraafjes${capped}.`;
+}
+
 function boot(): GameState {
   const loaded = loadLocal();
   if (!loaded) return initialState();
   if (loaded.form.boxes <= 0) loaded.form = newForm(1);
   const away = (Date.now() - loaded.lastSaved) / 1000;
+  const before = loaded.resLife.paraaf;
   const simulated = applyOffline(loaded, away);
-  if (simulated > 0) notify(loaded, `Welkom terug! Terwijl je weg was (${fmtTime(simulated)}) is er gewoon doorgeparafeerd.`, 'info');
+  if (simulated > 0) notify(loaded, welcomeBack(simulated, away, loaded.resLife.paraaf - before), 'info');
   return loaded;
 }
 
@@ -151,8 +158,9 @@ export function startLoop() {
       const s = useGame.getState().s;
       const away = (Date.now() - s.lastSaved) / 1000;
       if (away > 30) {
+        const before = s.resLife.paraaf;
         const sim = applyOffline(s, away);
-        if (sim > 0) notify(s, `Welkom terug! ${fmtTime(sim)} doorgewerkt in je afwezigheid.`, 'info');
+        if (sim > 0) notify(s, welcomeBack(sim, away, s.resLife.paraaf - before), 'info');
         s.lastSaved = Date.now();
       }
       last = performance.now();

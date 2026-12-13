@@ -847,3 +847,15 @@ body.phase-5 .archive-progress h3 { color: #1d4f7c; }
 .ft-buy { align-self: flex-start; }
 .ft-cost { font-size: 11.5px; color: var(--ink-soft); }
 .ft-more, .ft-done { font-size: 12px; color: var(--ink-soft); text-align: center; }
+
+.gen-cap { font-size: 0.6em; color: var(--ink-soft); font-weight: 600; }
+.btn.buy.maxed { background: #e8f2ea; color: #2e6b3f; border-color: #a9cdb2; opacity: 1; }
+
+.share { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.share-text { width: 100%; font-size: 12px; font-family: var(--sans); }
+
+.memo-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0; }
+.memo-cols ul { margin: 6px 0 0; padding-left: 18px; }
+.memo-cols li { margin: 3px 0; }
+.memo-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+@media (max-width: 600px) { .memo-cols { grid-template-columns: 1fr; } }

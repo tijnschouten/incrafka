@@ -5,7 +5,7 @@ import { UPGRADES, UPGRADE_BY_ID } from '../../data/upgrades';
 import {
   handleMail, promote, spawnMail, tickInbox, delegateHires, canBuyGen, buyGen, buySkill, buyUpgrade, upgradeAvailable, upgradeState, kabinetswissel, reorganize, respec, stamp, startTender,
 } from '../actions';
-import { computeMods, computeRates, delegatedTo, directReports, hireRoom, yourSpan, genCost, maxAffordable, milestoneCount, reorgGain, promotionPps, canPromote, productionBreakdown } from '../formulas';
+import { computeMods, firstReorgMoment, computeRates, delegatedTo, directReports, hireRoom, yourSpan, genCost, maxAffordable, milestoneCount, reorgGain, promotionPps, canPromote, productionBreakdown } from '../formulas';
 import { fmt } from '../format';
 import { evaluateOptions } from '../advice';
 import { canStillHire } from '../actions';
@@ -301,6 +301,31 @@ describe('bureaus en postvak', () => {
     const ovl = b.factors.find((f) => f.res === 'overleg')!;
     expect(ovl.x).toBeGreaterThan(1);
     expect(ovl.next).toBeGreaterThan(ovl.x);
+  });
+  it('overleggen hebben een maximum dat meegroeit met je functie', () => {
+    const s = initialState();
+    s.rank = 3; // werkgroepen komen vrij bij functie 3
+    s.phase = s.maxPhase = 2;
+    s.tenderDone.werkgroep = true;
+    s.res.paraaf = s.resRun.paraaf = s.resLife.paraaf = 1e30;
+    const m = computeMods(s);
+    expect(buyGen(s, 'werkgroep', m, 100)).toBe(10);
+    expect(buyGen(s, 'werkgroep', m, 1)).toBe(0);
+    s.rank = 5;
+    expect(buyGen(s, 'werkgroep', computeMods(s), 100)).toBe(10);
+    expect(hireRoom(s, GEN_BY_ID.archiefpolder, m)).toBe(Infinity); // archief blijft vrij
+  });
+  it('de memo over de eerste reorganisatie komt alleen bij een loonde eerste keer', () => {
+    const s = initialState();
+    s.settings.introSeen = true;
+    expect(firstReorgMoment(s, computeRates(s))).toBe(false);
+    s.resRun.paraaf = s.resLife.paraaf = 1e13;
+    expect(firstReorgMoment(s, computeRates(s))).toBe(true);
+    s.settings.reorgMemoSeen = true;
+    expect(firstReorgMoment(s, computeRates(s))).toBe(false);
+    s.settings.reorgMemoSeen = false;
+    s.reorgs = 1;
+    expect(firstReorgMoment(s, computeRates(s))).toBe(false);
   });
   it('een tijdelijke boost telt niet mee voor de functie-eis', () => {
     const s = initialState();

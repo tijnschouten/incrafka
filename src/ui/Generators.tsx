@@ -4,13 +4,14 @@ import { BOSS, CHILDREN, GEN_RANK, IN_LINE, RANKS, phaseOpenedBy } from '../data
 import { PHASES } from '../data/phases';
 import { buyAmountFor, canStillHire, upgradeAvailable } from '../engine/actions';
 import {
-  bossRoom, bossSpan, canAfford, computeRates, costRes, delegatedTo, directReports, genCost, genVisible, hireBlock, milestoneCount, nextMilestone, promotionCost, promotionPps, canPromote, reorgAdvice, reorgGain, tenderTime, upgradeCost, yourSpan,
+  bossRoom, bossSpan, canAfford, computeRates, costRes, delegatedTo, directReports, genCap, genCost, genVisible, hireBlock, milestoneCount, nextMilestone, promotionCost, promotionPps, canPromote, reorgAdvice, reorgGain, tenderTime, upgradeCost, yourSpan,
   type Mods, type Rates,
 } from '../engine/formulas';
 import { fmt, fmtTime } from '../engine/format';
 import type { GameState, GeneratorDef } from '../engine/types';
 import { actions } from '../store';
 import { UpgradeHint } from './Upgrades';
+import { ShareButton } from './Share';
 import { UPGRADES, UPGRADE_BY_ID } from '../data/upgrades';
 import { uiBest } from '../engine/advice';
 import { Amount, Bar, CostView, Panel, RES_META, useS } from './common';
@@ -429,6 +430,7 @@ export function Career() {
       ) : (
         <div className="career-top">🏆 Hoger kan niet. Dachten we.</div>
       )}
+      {s.rank > 0 && <ShareButton s={s} />}
     </div>
   );
 }
@@ -449,6 +451,7 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
   const shuffle = s.buffs.some((b) => b.shuffle);
   const shownName = shuffle ? [...g.name].reverse().join('') : g.name;
   const block = hireBlock(s, g, m);
+  const cap = genCap(s, g);
   const d1 = advice.gain[g.id] ?? 0;
   const pct = rates.pps[g.produces] > 0 ? (d1 / rates.pps[g.produces]) * 100 : 0;
   const pick = uiBest(s, rates);
@@ -468,7 +471,10 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
       <div className="gen-main">
         <div className="gen-title">
           <b>{shownName}</b>
-          <span className="gen-owned">{owned.toLocaleString('nl-NL')}</span>
+          <span className="gen-owned">
+            {owned.toLocaleString('nl-NL')}
+            {cap !== null && block?.kind !== 'rank' && <small className="gen-cap"> / {cap}</small>}
+          </span>
         </div>
         {owned === 0 && <div className="gen-desc">{g.desc}</div>}
         <div className="gen-prod">
@@ -514,6 +520,11 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
           <button className="btn buy nodesk" disabled>
             Geen begeleider vrij
             <small>neem eerst een {lower(GEN_BY_ID[block.boss])} aan</small>
+          </button>
+        ) : block?.kind === 'max' ? (
+          <button className="btn buy maxed" disabled title="Meer levert niets op: de bonus vlakt af. Bij elke functie die je doorgroeit komt er ruimte bij.">
+            ✓ Maximaal ({block.max})
+            <small>groei door voor meer</small>
           </button>
         ) : block?.kind === 'span' ? (
           <button className="btn buy nodesk" disabled>

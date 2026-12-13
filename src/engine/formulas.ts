@@ -381,6 +381,13 @@ export function reorgAdvice(s: GameState, r: Rates): ReorgAdvice {
   return { gain, pct, toNext, verdict };
 }
 
+/** Moment voor de eenmalige uitleg bij je eerste reorganisatie: het levert genoeg op, of doorspelen gaat traag. */
+export function firstReorgMoment(s: GameState, r: Rates): boolean {
+  if (s.reorgs > 0 || s.kabinetten > 0 || s.settings.reorgMemoSeen || !s.settings.introSeen) return false;
+  const adv = reorgAdvice(s, r);
+  return adv.gain >= 3 || (adv.gain >= 1 && adv.toNext > 300);
+}
+
 export function kabinetGain(s: GameState): number {
   if (s.phase < 5) return 0;
   return Math.max(1, Math.floor(2 + Math.log10(Math.max(1, s.resRun.paraaf / 1e17))));
@@ -437,8 +444,20 @@ export function rankAllows(s: GameState, g: GeneratorDef): boolean {
 }
 
 /** Hoeveel eenheden van g passen er nog in de organisatie (Infinity buiten de lijn). */
+/** Overleggen en Kamerbrief-medewerkers hebben een maximum dat meegroeit met je functie: hun bonus vlakt af,
+ *  dus eindeloos bijkopen levert niets op. Archief en fase 5 blijven onbegrensd. */
+export const CAP_BASE = 10;
+export const CAP_PER_RANK = 5;
+export function genCap(s: GameState, g: GeneratorDef): number | null {
+  if (IN_LINE.has(g.id) || (g.produces !== 'overleg' && g.produces !== 'kamerbrief')) return null;
+  return CAP_BASE + CAP_PER_RANK * Math.max(0, s.rank - (GEN_RANK[g.id] ?? 0));
+}
+
 export function hireRoom(s: GameState, g: GeneratorDef, m: Mods): number {
-  if (!IN_LINE.has(g.id)) return Infinity;
+  if (!IN_LINE.has(g.id)) {
+    const max = genCap(s, g);
+    return max === null ? Infinity : Math.max(0, max - (s.gens[g.id] ?? 0));
+  }
   const cap = Math.max(yourSpan(s, m), directReports(s, m));
   const ok = (k: number) => directReports(s, m, g.id, k) <= cap;
   if (!ok(1)) return 0;
@@ -472,12 +491,14 @@ export function bossRoom(s: GameState, id: string, m: Mods): number {
   return Math.max(0, Math.floor(bossSpan(boss, m) * (s.gens[boss] ?? 0) - used));
 }
 
-export type HireBlock = { kind: 'rank'; rank: number } | { kind: 'boss'; boss: string } | { kind: 'span' } | null;
+export type HireBlock = { kind: 'rank'; rank: number } | { kind: 'boss'; boss: string } | { kind: 'span' } | { kind: 'max'; max: number } | null;
 
 /** Waarom kun je (nu) niemand van dit type aannemen? */
 export function hireBlock(s: GameState, g: GeneratorDef, m: Mods): HireBlock {
   if (!rankAllows(s, g)) return { kind: 'rank', rank: GEN_RANK[g.id] };
   if (hireRoom(s, g, m) >= 1) return null;
+  const max = genCap(s, g);
+  if (max !== null) return { kind: 'max', max };
   const boss = BOSS[g.id];
   if (boss && (GEN_RANK[boss] ?? 0) <= s.rank) return { kind: 'boss', boss };
   return { kind: 'span' };

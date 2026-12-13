@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ShareButton } from './Share';
 import { EVENT_BY_ID } from '../data/events';
 import { FORMATIE_SECONDS } from '../data/prestige';
 import { KAFKA_QUOTES, TICKER } from '../data/ticker';
 import { fmt, fmtTime } from '../engine/format';
+import { firstReorgMoment, reorgAdvice } from '../engine/formulas';
 import { actions, useTabGuard } from '../store';
 import { Bar, useS } from './common';
 import { Pasfoto, randomAvatar } from './Pasfoto';
@@ -191,6 +193,7 @@ export function Ending() {
               <div>Reorganisaties: <b>{s.reorgs}</b> · Kabinetten: <b>{s.kabinetten}</b></div>
               <div>Tickets bij MegaSoft: <b>{s.stats.ticketsFiled}</b> (beantwoord: 0)</div>
             </div>
+            <ShareButton s={s} ending label="📣 Deel je afwijzing" />
             <p>Bedankt voor je inzet dit jaar. Echt. Zonder gekheid. 🎄</p>
             <div className="row center">
               <button className="btn big danger" onClick={actions.bezwaar}>
@@ -224,6 +227,64 @@ export function OtherTab() {
         <button className="btn big" onClick={() => location.reload()}>
           Herladen (nadat het andere tabblad dicht is)
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** Eenmalig: memo die uitlegt dat reorganiseren nu loont (veel spelers missen die stap). */
+export function ReorgMemo() {
+  const { s, rates } = useS();
+  if (!firstReorgMoment(s, rates) || s.event) return null;
+  const adv = reorgAdvice(s, rates);
+  const close = (go: boolean) => {
+    actions.setting('reorgMemoSeen', true);
+    if (go) location.hash = 'reorg';
+  };
+  return (
+    <div className="modal-bg">
+      <div className="modal letter memo">
+        <div className="letter-head">
+          <div className="seal small"><span>AenW</span></div>
+          <div>
+            <b>Memo: voorstel tot reorganisatie</b>
+            <div className="hint">Van: Directie Organisatie, Verandering en Nog Meer Verandering · Rubricering: hoopvol</div>
+          </div>
+        </div>
+        <p>
+          Uw organisatie draait goed. Zo goed, dat het tijd is om haar opnieuw in te richten. Dat klinkt tegenstrijdig, maar zo werkt
+          groeien hier: <b>wie nu reorganiseert, gaat daarna veel sneller.</b>
+        </p>
+        <div className="memo-cols">
+          <div>
+            <b>U levert in</b>
+            <ul>
+              <li>uw paraafjes en medewerkers</li>
+              <li>innovaties en tools</li>
+              <li>uw functie (u begint weer onderaan)</li>
+            </ul>
+          </div>
+          <div>
+            <b>U krijgt, voor altijd</b>
+            <ul>
+              <li><b>{adv.gain} schaalverhoging{adv.gain === 1 ? '' : 'en'}</b>: elk +5% productie</li>
+              <li>punten voor <b>Het Functiehuis</b>; de eerste functie daar verdubbelt al uw productie</li>
+              <li>uw Ambtsjubilea blijven staan</li>
+            </ul>
+          </div>
+        </div>
+        <p className="hint">
+          Na een reorganisatie bent u uw huidige stand meestal binnen enkele minuten weer voorbij. Daarna kunt u dit vaker doen: elke ronde
+          gaat het harder. Wachten mag ook; het advies onder Loopbaan → Reorganisatie vertelt wanneer het loont.
+        </p>
+        <div className="memo-actions">
+          <button className="btn big" onClick={() => close(true)}>
+            Bekijk de reorganisatie 🔄
+          </button>
+          <button className="btn" onClick={() => close(false)}>
+            Ik speel nog even door
+          </button>
+        </div>
       </div>
     </div>
   );

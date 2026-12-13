@@ -185,6 +185,8 @@ export interface Settings {
   introSeen: boolean;
   avatar: Avatar;
   jubileaSeenAt: number;
+  /** Uitleg bij de eerste reorganisatie al getoond? */
+  reorgMemoSeen?: boolean;
   sound: boolean;
 }
 
