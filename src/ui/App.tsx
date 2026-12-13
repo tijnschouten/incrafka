@@ -20,7 +20,9 @@ import { SHOP_KINDS, Upgrades, affordableCount } from './Upgrades';
 import { useS } from './common';
 import type { GameState } from '../engine/types';
 import { type Rates } from '../engine/formulas';
-import { bestChoice, bestGroup } from './best';
+import { bestChoice, bestGroup, bestTab } from './best';
+import { Coach } from './Coach';
+import { AmbiDock } from './AmbiDock';
 
 interface TabDef {
   id: string;
@@ -107,7 +109,10 @@ export function App() {
   // Functies die je in het Functiehuis kunt aanstellen (na een reorganisatie)
   const skillsReady = SKILLS.filter((n) => skillState(s, n.id, rates.mods) === 'available' && s.sv >= n.cost).length;
   // Eén ⭐ in de navigatie: daar staat de beste keuze van dit moment (zelfde bron als de ⭐-kaart).
-  const bestG = bestGroup(bestChoice(s, rates));
+  const bestNow = bestChoice(s, rates);
+  const bestG = bestGroup(bestNow);
+  const bestT = bestTab(bestNow);
+
   const star = (title: string) => <span key={`star-${bestG}`} className="badge count star" title={title}>⭐</span>;
   const STAR_TITLE: Record<string, string> = {
     werk: 'De beste keuze van dit moment: iemand aannemen',
@@ -151,7 +156,7 @@ export function App() {
               const on = current.group === g.id;
               const remembered = leaves.find((t) => t.id === lastInGroup[g.id]) ?? leaves[0];
               return (
-                <button key={g.id} role="tab" aria-selected={on} title={g.label || 'Instellingen'} className={`tab ${on ? 'on' : ''} ${g.label ? '' : 'icon-only'}`} onClick={() => setTab(remembered.id)}>
+                <button key={g.id} data-nav={g.id} role="tab" aria-selected={on} title={g.label || 'Instellingen'} className={`tab ${on ? 'on' : ''} ${g.label ? '' : 'icon-only'}`} onClick={() => setTab(remembered.id)}>
                   <span className="tab-icon">{g.icon}</span> {g.label}
                   {g.id === 'jubilea' && newJub > 0 ? (
                     <span className="badge count jub" title="Nieuwe jubilea">{newJub}</span>
@@ -171,9 +176,11 @@ export function App() {
           {siblings.length > 1 && (
             <nav className="subtabs">
               {siblings.map((t) => (
-                <button key={t.id} className={t.id === current.id ? 'on' : ''} onClick={() => setTab(t.id)}>
+                <button key={t.id} data-subtab={t.id} className={t.id === current.id ? 'on' : ''} onClick={() => setTab(t.id)}>
                   {t.icon} {t.label}
-                  {t.id === 'functiehuis' && skillsReady > 0 ? (
+                  {t.id === bestT ? (
+                    star(STAR_TITLE[bestG ?? 'werk'])
+                  ) : t.id === 'functiehuis' && skillsReady > 0 ? (
                     <span className="badge count" title="Functies die je kunt aanstellen">{skillsReady}</span>
                   ) : (
                     !seen.has(t.id) && <span className="new-dot" title="Nieuw" />
@@ -182,13 +189,13 @@ export function App() {
               ))}
             </nav>
           )}
-          <div className="tab-body">{current.render(setTab)}</div>
+          <div className="tab-body" data-tab={current.id}>{current.render(setTab)}</div>
         </div>
         <EventPopup />
       </div>
       <nav className="mnav" aria-label="Navigatie">
         {mItems.map((it) => (
-          <button key={it.id} className={it.on ? 'on' : ''} onClick={it.click}>
+          <button key={it.id} data-nav={it.id} className={it.on ? 'on' : ''} onClick={it.click}>
             <span className="mnav-icon">{it.icon}</span>
             <span className="mnav-label">{it.label}</span>
             {it.badge}
@@ -204,6 +211,11 @@ export function App() {
       <OtherTab />
       <Ending />
       <ReorgMemo />
+      <Coach />
+      <AmbiDock go={(t) => {
+        setTab(t);
+        setMview('werk');
+      }} />
     </div>
   );
 }

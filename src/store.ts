@@ -201,6 +201,8 @@ export const actions = {
   bezwaar: () => act((s) => A.bezwaar(s)),
   continueAfterEnd: () => act((s) => { s.endSeen = true; }),
   setting: <K extends keyof GameState['settings']>(k: K, v: GameState['settings'][K]) => act((s) => { s.settings[k] = v; }),
+  /** Een melding tonen vanuit de interface (bijvoorbeeld: waar zet je iets weer aan?). */
+  notice: (text: string) => act((s) => notify(s, text, 'info')),
   dismissNotice: (id: number) => act((s) => { s.notices = s.notices.filter((n) => n.id !== id); }),
   save: () => persist(useGame.getState().s),
   exportSave: () => exportSave(useGame.getState().s),
@@ -217,6 +219,15 @@ export const actions = {
     s.settings.introSeen = true;
     useGame.setState({ s, rates: computeRates(s), history: [] });
     saveLocal(s);
+  },
+  /** Testen: helemaal opnieuw beginnen, als nieuwe speler (met aanstellingsbrief en alle uitleg). */
+  debugNewGame: () => {
+    clearLocal();
+    resetWatch();
+    const s = initialState();
+    useGame.setState({ s, rates: computeRates(s), history: [] });
+    saveLocal(s);
+    window.scrollTo(0, 0);
   },
   debugGive: (r: ResId, x: number) => act((s) => A.gain(s, r, Math.max(x, s.res[r] * x))),
   debugSv: (n: number) => act((s) => { s.sv += n; s.svTotal += n; }),

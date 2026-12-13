@@ -4,19 +4,36 @@ import { BOSS, CHILDREN, GEN_RANK, IN_LINE, RANKS, phaseOpenedBy } from '../data
 import { PHASES } from '../data/phases';
 import { buyAmountFor, canStillHire, upgradeAvailable } from '../engine/actions';
 import {
-  bossRoom, bossSpan, computeRates, costRes, delegatedTo, directReports, genCap, genCost, genVisible, hireBlock, milestoneCount, nextMilestone, promotionCost, promotionPps, canPromote, reorgGain, tenderTime, yourSpan,
-  type Mods, type Rates,
+  bossRoom,
+  bossSpan,
+  computeRates,
+  costRes,
+  delegatedTo,
+  directReports,
+  genCap,
+  genCost,
+  genVisible,
+  hireBlock,
+  milestoneCount,
+  nextMilestone,
+  promotionCost,
+  promotionPps,
+  canPromote,
+  reorgGain,
+  tenderTime,
+  yourSpan,
+  type Mods,
+  type Rates,
 } from '../engine/formulas';
 import { fmt, fmtTime } from '../engine/format';
 import type { GameState, GeneratorDef } from '../engine/types';
 import { actions } from '../store';
-import { UpgradeHint } from './Upgrades';
 import { ShareButton } from './Share';
 import { bestChoice } from './best';
-import { UPGRADES, UPGRADE_BY_ID } from '../data/upgrades';
+
+import { UPGRADES } from '../data/upgrades';
 import { uiBest } from '../engine/advice';
 import { Amount, Bar, CostView, Panel, RES_META, useS } from './common';
-
 
 /** Horizon waarmee overleg/kamerbrieven worden omgerekend naar paraafjes. */
 const HORIZON = 60;
@@ -44,7 +61,7 @@ function depth(id: string): number {
 function Organogram() {
   const { s, rates } = useS();
   const n = s.settings.notation;
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() => !window.matchMedia('(max-width: 860px)').matches);
   const owned = GENERATORS.filter((g) => (s.gens[g.id] ?? 0) > 0);
   if (!owned.length) return null;
   const line = owned.filter((g) => IN_LINE.has(g.id));
@@ -57,7 +74,14 @@ function Organogram() {
       <button className="org-head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <b>🏛️ Jouw organisatie</b>
         <span>
-          {fte.toLocaleString('nl-NL')} fte{nDelegated > 0 && <> · 🤝 {nDelegated} {nDelegated === 1 ? 'functie regelt' : 'functies regelen'} zichzelf</>} {open ? '▾' : '▸'}
+          {fte.toLocaleString('nl-NL')} fte
+          {nDelegated > 0 && (
+            <>
+              {' '}
+              · 🤝 {nDelegated} {nDelegated === 1 ? 'functie regelt' : 'functies regelen'} zichzelf
+            </>
+          )}{' '}
+          {open ? '▾' : '▸'}
         </span>
       </button>
       {open && (
@@ -118,7 +142,12 @@ function directParts(s: GameState, m: Mods): { id: string; n: number; why: 'top'
     const over = Math.max(0, sum - bossSpan(boss, m) * (s.gens[boss] ?? 0));
     if (!over) continue;
     const n = Math.round((over * own) / sum);
-    if (n > 0) out.push({ id, n, why: (s.gens[boss] ?? 0) > 0 ? 'geen-begeleider' : 'top' });
+    if (n > 0)
+      out.push({
+        id,
+        n,
+        why: (s.gens[boss] ?? 0) > 0 ? 'geen-begeleider' : 'top',
+      });
   }
   return out.sort((a, b) => b.n - a.n);
 }
@@ -155,7 +184,13 @@ function advise(s: GameState, rates: Rates, m: Mods, list: GeneratorDef[]): Advi
     if (price > s.res.paraaf) continue;
     let dp = after.pps.paraaf - rates.pps.paraaf;
     if (g.produces !== 'paraaf' && g.produces !== 'archief') {
-      const later = { ...s, resRun: { ...s.resRun, [g.produces]: s.resRun[g.produces] + d * HORIZON } } as GameState;
+      const later = {
+        ...s,
+        resRun: {
+          ...s.resRun,
+          [g.produces]: s.resRun[g.produces] + d * HORIZON,
+        },
+      } as GameState;
       dp = computeRates(later, m).pps.paraaf - rates.pps.paraaf;
     }
     if (dp <= 0) continue;
@@ -183,14 +218,10 @@ export function Generators({ go }: { go?: (tab: string) => void } = {}) {
   const isOpen = (p: number) => open[p] ?? p >= s.phase - 1;
 
   return (
-    <Panel title="Medewerkers">
-      <RoleStrip onCareer={() => go?.('doorgroeien')} onTree={() => go?.('innovaties')} onReorg={() => go?.('reorg')} />
-      <UpgradeHint onOpen={() => go?.('innovaties')} onTools={() => go?.('tools')} />
-      <Organogram />
-      <BestPick go={go} />
+    <Panel title="Medewerkers" sub={<SpanSub onCareer={() => go?.('doorgroeien')} />}>
       {phases.map((p) => {
         const gens = visible.filter((g) => g.phase === p);
-        const total = gens.reduce((a, g) => a + (g.produces === 'paraaf' ? rates.genProd[g.id] ?? 0 : 0), 0);
+        const total = gens.reduce((a, g) => a + (g.produces === 'paraaf' ? (rates.genProd[g.id] ?? 0) : 0), 0);
         const pick = uiBest(s, rates);
         const hasBest = pick?.kind === 'gen' && gens.some((g) => g.id === pick.id);
         return (
@@ -233,68 +264,6 @@ export function Generators({ go }: { go?: (tab: string) => void } = {}) {
 }
 
 /** De beste keuze van dit moment: personeel of een innovatie, eventueel om voor te sparen. */
-function BestPick({ go }: { go?: (tab: string) => void }) {
-  const { s, rates } = useS();
-  const best = bestChoice(s, rates);
-  if (best?.kind === 'promo')
-    return (
-      <div className="best-pick promo">
-        <span>
-          ⭐ <b>Beste keuze nu</b>: doorgroeien naar <b>{RANKS[s.rank + 1].name}</b>. Je voldoet aan de functie-eisen.
-        </span>
-        <button className="link" onClick={() => go?.('doorgroeien')}>
-          naar Loopbaan →
-        </button>
-      </div>
-    );
-  if (best?.kind === 'career')
-    return (
-      <div className="best-pick upg">
-        <span>
-          ⭐ <b>Beste keuze nu</b>: innovatie <b>{best.upg.name}</b> <span className="bp-gain">{best.upg.desc}</span>
-        </span>
-        <button className="link" onClick={() => go?.('innovaties')}>
-          naar de Innovatieboom →
-        </button>
-      </div>
-    );
-  const explain = 'Vergelijkt personeel én innovaties: wat verdient zich het snelst terug, inclusief de tijd die je nog moet sparen. Overleg en Kamerbrieven tellen mee via de bonus die ze na een minuut op je paraafjes geven.';
-  if (best?.kind !== 'pick') {
-    if (best?.kind === 'reorg') {
-      const adv = best.adv;
-      return (
-        <div className="best-pick reorg">
-          <span>
-            ⭐ <b>Beste keuze nu: reorganiseren.</b> Hier valt weinig meer te winnen. Een reorganisatie geeft je <b>+{adv.gain} schaalverhogingen</b>: {fmtPct(adv.pct)} productie, blijvend, plus punten
-            voor het Functiehuis. Je begint opnieuw, maar gaat veel sneller.
-          </span>
-          <button className="link" onClick={() => go?.('reorg')}>
-            naar Reorganisatie →
-          </button>
-        </div>
-      );
-    }
-    return <p className="best-explain" title={explain}>⭐ <b>Beste keuze</b>: niets dat zich nu snel terugverdient. Spaar voor je volgende functie.</p>;
-  }
-  const pick = best.pick;
-  const name = pick.kind === 'gen' ? GEN_BY_ID[pick.id].name : UPGRADE_BY_ID[pick.id].name;
-  const pct = pick.gainPct >= 10 ? Math.round(pick.gainPct) : pick.gainPct.toFixed(1);
-  return (
-    <div className={`best-pick ${pick.kind}`} title={explain}>
-      <span>
-        ⭐ <b>Beste keuze nu</b>: {pick.kind === 'upg' ? 'innovatie ' : ''}
-        <b>{name}</b> <span className="bp-gain">+{pct}% inkomen</span>
-        {pick.wait > 0 && <span className="bp-wait"> · nog ~{fmtTime(pick.wait)} sparen</span>}
-      </span>
-      {pick.kind === 'upg' && (
-        <button className="link" onClick={() => go?.(`innovaties`)}>
-          naar de Innovatieboom →
-        </button>
-      )}
-    </div>
-  );
-}
-
 /** Concreet advies als je vol zit: welke leidinggevende neemt het meest van je over? */
 function fullAdvice(s: GameState, m: Mods): string {
   const direct = directReports(s, m);
@@ -304,58 +273,61 @@ function fullAdvice(s: GameState, m: Mods): string {
   return 'Je zit vol.';
 }
 
-/** Compact bovenaan Medewerkers: wie je bent en hoe vol je zit. Doorgroeien staat onder Loopbaan. */
-function RoleStrip({ onCareer, onTree, onReorg }: { onCareer: () => void; onTree: () => void; onReorg: () => void }) {
+/** Eén regel naast de titel van Medewerkers: hoeveel mensen er direct aan jou rapporteren (vaste hoogte, geen tegel). */
+function SpanSub({ onCareer }: { onCareer: () => void }) {
   const { s, rates } = useS();
   const m = rates.mods;
   const direct = directReports(s, m);
   const span = yourSpan(s, m);
   const full = direct >= span;
+  const ready = !!RANKS[s.rank + 1] && canPromote(s, m, rates.basePps);
+  return (
+    <span className={`span-sub ${full ? 'full' : ''}`} title={full ? fullAdvice(s, m) : 'Iedereen zonder eigen leidinggevende rapporteert direct aan jou.'}>
+      Direct aan jou: <b>{direct}</b>/{span}
+      <span className="span-dots" aria-hidden>
+        {Array.from({ length: Math.min(span, 12) }, (_, i) => (
+          <span key={i} className={i < direct ? 'on' : ''} />
+        ))}
+      </span>
+      {full && <span className="span-full">vol</span>}
+      {RANKS[s.rank + 1] && (
+        <button className={`link rs-career ${ready ? 'ready' : ''}`} onClick={onCareer}>
+          {ready ? '📈 Je kunt doorgroeien →' : '📈 Loopbaan →'}
+        </button>
+      )}
+    </span>
+  );
+}
+
+/** Op Loopbaan: als je vol zit en de functie-eis niet haalt, wat dan? (Innovaties of een reorganisatie.) */
+function StuckHint() {
+  const { s, rates } = useS();
+  const m = rates.mods;
+  const full = directReports(s, m) >= yourSpan(s, m);
   const ready = canPromote(s, m, rates.basePps);
+  if (!full || ready || canStillHire(s, m) || !RANKS[s.rank + 1] || rates.basePps >= (promotionPps(s, m) ?? 0)) return null;
   const best = uiBest(s, rates);
   const treeHelps = best?.kind === 'upg' || UPGRADES.some((u) => u.effects.some((e) => e.t === 'rankCost') && upgradeAvailable(s, u));
   const reorg = reorgGain(s, m);
   return (
-    <div className={`role-strip ${full ? 'full' : ''}`}>
-      <div className="rs-main">
-        <span className="rs-title">👤 {RANKS[s.rank].name}</span>
-        <span className="rs-span">
-          Direct aan jou: <b>{direct}</b>/{span}
-          <span className="span-dots" aria-hidden>
-            {Array.from({ length: Math.min(span, 30) }, (_, i) => (
-              <span key={i} className={i < direct ? 'on' : ''} />
-            ))}
-          </span>
-        </span>
-        {RANKS[s.rank + 1] && (
-          <button className={`link rs-career ${ready ? 'ready' : ''}`} onClick={onCareer}>
-            {ready ? '📈 Je kunt doorgroeien →' : '📈 Loopbaan →'}
-          </button>
-        )}
-      </div>
-      {full && <div className="career-hint">{fullAdvice(s, m)}</div>}
-      {full && !ready && !canStillHire(s, m) && RANKS[s.rank + 1] && rates.basePps < (promotionPps(s, m) ?? 0) && (
-        <div className="career-hint stuck">
-          {treeHelps ? (
-            <>
-              💡 Je zit vol, maar je organisatie haalt de resultaten-eis voor je volgende functie nog niet. Maak je mensen productiever met
-              innovaties uit de{' '}
-              <button className="link" onClick={onTree}>
-                Innovatieboom →
-              </button>
-            </>
-          ) : reorg > 0 ? (
-            <>
-              🔄 Je zit vol en geen innovatie brengt de resultaten-eis nog binnen bereik. Tijd voor een{' '}
-              <button className="link" onClick={onReorg}>
-                Reorganisatie →
-              </button>{' '}
-              Die levert +{reorg} schaalverhogingen op: blijvend meer productie, dus de volgende keer kom je hier veel sneller (en verder).
-            </>
-          ) : (
-            <>💡 Je zit vol en haalt de resultaten-eis nog niet. Spaar voor innovaties die later vrijkomen.</>
-          )}
-        </div>
+    <div className="career-hint stuck">
+      {treeHelps ? (
+        <>
+          💡 Je zit vol, maar je organisatie haalt de resultaten-eis nog niet. Maak je mensen productiever met innovaties uit de{' '}
+          <a className="link" href="#innovaties">
+            Innovatieboom →
+          </a>
+        </>
+      ) : reorg > 0 ? (
+        <>
+          🔄 Je zit vol en geen innovatie brengt de resultaten-eis nog binnen bereik. Tijd voor een{' '}
+          <a className="link" href="#reorg">
+            Reorganisatie →
+          </a>{' '}
+          Die levert +{reorg} schaalverhogingen op: blijvend meer productie, dus de volgende keer kom je hier veel sneller (en verder).
+        </>
+      ) : (
+        <>💡 Je zit vol en haalt de resultaten-eis nog niet. Spaar voor innovaties die later vrijkomen.</>
       )}
     </div>
   );
@@ -379,60 +351,66 @@ export function Career() {
   const pps = rates.basePps; // zonder tijdelijke boosts
   const ready = canPromote(s, m, pps);
   return (
-    <div className={`career ${full ? 'full' : ''}`}>
-      <div className="career-me">
-        <div className="career-label">Jouw functie · schaal {10 + s.rank}</div>
-        <div className="career-title">👤 {rank.name}</div>
-        <div className="career-span">
-          <span>
-            Direct aan jou: <b>{direct}</b> / {span}
-          </span>
-          <div className="span-dots" aria-hidden>
-            {Array.from({ length: Math.min(span, 30) }, (_, i) => (
-              <span key={i} className={i < direct ? 'on' : ''} />
-            ))}
+    <>
+      <div className={`career ${full ? 'full' : ''}`}>
+        <div className="career-me">
+          <div className="career-label">Jouw functie · schaal {10 + s.rank}</div>
+          <div className="career-title">👤 {rank.name}</div>
+          <div className="career-span">
+            <span>
+              Direct aan jou: <b>{direct}</b> / {span}
+            </span>
+            <div className="span-dots" aria-hidden>
+              {Array.from({ length: Math.min(span, 30) }, (_, i) => (
+                <span key={i} className={i < direct ? 'on' : ''} />
+              ))}
+            </div>
           </div>
-        </div>
-        {parts.length > 0 && (
-          <div className="career-parts">
-            Direct onder jou:{' '}
-            {parts.map((p, i) => (
-              <span key={p.id} className="part">
-                {i > 0 && ' · '}
-                {GEN_BY_ID[p.id].icon} {p.n}× {p.n === 1 ? lower(GEN_BY_ID[p.id]) : plural(p.id)}
-                {p.why === 'geen-begeleider' && <em> (geen begeleider)</em>}
-              </span>
-            ))}
-          </div>
-        )}
-        <div className="career-hint">
-          {full ? fullHint : 'Iedereen zonder eigen leidinggevende rapporteert direct aan jou.'}
-        </div>
-      </div>
-      {next && cost !== null ? (
-        <div className="promote-box">
-          <div className="promote-head">📈 Volgende functie</div>
-          <div className="promote-name">{next.name}</div>
-          {phaseOpenedBy(s.rank + 1) && (
-            <span className="promote-phase">🚪 Mandaat voor fase {phaseOpenedBy(s.rank + 1)}: {PHASES[phaseOpenedBy(s.rank + 1)! - 1].name}</span>
+          {parts.length > 0 && (
+            <div className="career-parts">
+              Direct onder jou:{' '}
+              {parts.map((p, i) => (
+                <span key={p.id} className="part">
+                  {i > 0 && ' · '}
+                  {GEN_BY_ID[p.id].icon} {p.n}× {p.n === 1 ? lower(GEN_BY_ID[p.id]) : plural(p.id)}
+                  {p.why === 'geen-begeleider' && <em> (geen begeleider)</em>}
+                </span>
+              ))}
+            </div>
           )}
-          <small>{unlockNames.length ? `Je mag dan aannemen: ${unlockNames.join(', ')}` : `+${next.span ?? 0} directe rapportages (en een langere titel)`}</small>
-          <div className="promote-reqs">
-            <div className="req-label">{pps >= need ? '✅' : '⬜'} Aantoonbare resultaten: je organisatie maakt vast {fmt(need, n)} paraafjes/s (boosts tellen niet mee)</div>
-            <Bar value={pps} max={need} label={`${fmt(pps, n, true)} / ${fmt(need, n)} per s`} kind={pps >= need ? 'ok' : ''} />
-            <div className="req-label">{s.res.paraaf >= cost ? '✅' : '⬜'} Paraafjes voor de sollicitatieprocedure</div>
-            <Bar value={s.res.paraaf} max={cost} label={`${fmt(s.res.paraaf, n)} / ${fmt(cost, n)}`} kind={s.res.paraaf >= cost ? 'ok' : ''} />
-          </div>
-          <button className={`btn promote-btn ${ready ? 'ready' : ''}`} disabled={!ready} onClick={() => actions.promote()}>
-            {ready ? 'Doorgroeien!' : pps < need ? 'Nog niet: eerst meer resultaten' : 'Nog niet: sparen'}
-          </button>
-          {pps < need && <p className="hint">Resultaten haal je met innovaties uit de Innovatieboom en een goed gevulde organisatie.</p>}
+          <div className="career-hint">{full ? fullHint : 'Iedereen zonder eigen leidinggevende rapporteert direct aan jou.'}</div>
         </div>
-      ) : (
-        <div className="career-top">🏆 Hoger kan niet. Dachten we.</div>
-      )}
-      {s.rank > 0 && <ShareButton s={s} />}
-    </div>
+        {next && cost !== null ? (
+          <div className="promote-box">
+            <div className="promote-head">📈 Volgende functie</div>
+            <div className="promote-name">{next.name}</div>
+            {phaseOpenedBy(s.rank + 1) && (
+              <span className="promote-phase">
+                🚪 Mandaat voor fase {phaseOpenedBy(s.rank + 1)}: {PHASES[phaseOpenedBy(s.rank + 1)! - 1].name}
+              </span>
+            )}
+            <small>{unlockNames.length ? `Je mag dan aannemen: ${unlockNames.join(', ')}` : `+${next.span ?? 0} directe rapportages (en een langere titel)`}</small>
+            <div className="promote-reqs">
+              <div className="req-label">
+                {pps >= need ? '✅' : '⬜'} Aantoonbare resultaten: je organisatie maakt vast {fmt(need, n)} paraafjes/s (boosts tellen niet mee)
+              </div>
+              <Bar value={pps} max={need} label={`${fmt(pps, n, true)} / ${fmt(need, n)} per s`} kind={pps >= need ? 'ok' : ''} />
+              <div className="req-label">{s.res.paraaf >= cost ? '✅' : '⬜'} Paraafjes voor de sollicitatieprocedure</div>
+              <Bar value={s.res.paraaf} max={cost} label={`${fmt(s.res.paraaf, n)} / ${fmt(cost, n)}`} kind={s.res.paraaf >= cost ? 'ok' : ''} />
+            </div>
+            <button className={`btn promote-btn ${ready ? 'ready' : ''}`} disabled={!ready} onClick={() => actions.promote()}>
+              {ready ? 'Doorgroeien!' : pps < need ? 'Nog niet: eerst meer resultaten' : 'Nog niet: sparen'}
+            </button>
+            {pps < need && <p className="hint">Resultaten haal je met innovaties uit de Innovatieboom en een goed gevulde organisatie.</p>}
+          </div>
+        ) : (
+          <div className="career-top">🏆 Hoger kan niet. Dachten we.</div>
+        )}
+        {s.rank > 0 && <ShareButton s={s} />}
+      </div>
+      <StuckHint />
+      <Organogram />
+    </>
   );
 }
 
@@ -455,19 +433,17 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
   const cap = genCap(s, g);
   const d1 = advice.gain[g.id] ?? 0;
   const pct = rates.pps[g.produces] > 0 ? (d1 / rates.pps[g.produces]) * 100 : 0;
-  const pick = uiBest(s, rates);
-  const isBest = pick?.kind === 'gen' && pick.id === g.id;
+  const bc = bestChoice(s, rates);
+  const isBest = (bc?.kind === 'pick' && bc.pick.kind === 'gen' && bc.pick.id === g.id) || (bc?.kind === 'tender' && bc.id === g.id);
   const kids = CHILDREN[g.id];
   const boss = BOSS[g.id];
   // Hoeveel mensen gaan er van jou naar deze nieuwe leidinggevende?
   const freeKids = (kids ?? []).filter((k) => delegatedTo(s, k) && genVisible(s, GEN_BY_ID[k]));
-  const takeover = kids
-    ? Math.max(0, Math.min(bossSpan(g.id, m), kids.reduce((a, k) => a + (s.gens[k] ?? 0), 0) - bossSpan(g.id, m) * owned))
-    : 0;
+  const takeover = kids ? Math.max(0, Math.min(bossSpan(g.id, m), kids.reduce((a, k) => a + (s.gens[k] ?? 0), 0) - bossSpan(g.id, m) * owned)) : 0;
 
   return (
-    <div className={`gen phase${g.phase} ${needsTender ? 'tender' : ''} ${isBest ? 'best' : ''} ${block?.kind === 'rank' ? 'rank-locked' : ''}`} title={g.desc}>
-      {isBest && <div className="best-badge">⭐ Beste koop</div>}
+    <div data-coach={`gen-${g.id}`} className={`gen phase${g.phase} ${needsTender ? 'tender' : ''} ${isBest ? 'best' : ''} ${block?.kind === 'rank' ? 'rank-locked' : ''}`} title={g.desc}>
+      {isBest && <div className="best-badge">{needsTender ? '⭐ Beste keuze' : '⭐ Beste koop'}</div>}
       <div className="gen-icon">{g.icon}</div>
       <div className="gen-main">
         <div className="gen-title">
@@ -479,10 +455,13 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
         </div>
         {owned === 0 && <div className="gen-desc">{g.desc}</div>}
         <div className="gen-prod">
-          {RES_META[g.produces].icon} elk {g.produces === 'archief' ? <Amount res={g.produces} value={each} s={s} /> : fmt(each, n, true)}/s
+          {RES_META[g.produces].icon} elk {g.produces === 'archief' ? <Amount res={g.produces} value={each} s={s} /> : fmt(each, n, true)}
+          /s
           {owned > 0 && (
             <>
-              {' '}· totaal {g.produces === 'archief' ? <Amount res={g.produces} value={rates.genProd[g.id] ?? 0} s={s} /> : fmt(rates.genProd[g.id] ?? 0, n, true)}/s
+              {' '}
+              · totaal {g.produces === 'archief' ? <Amount res={g.produces} value={rates.genProd[g.id] ?? 0} s={s} /> : fmt(rates.genProd[g.id] ?? 0, n, true)}
+              /s
             </>
           )}
           {milestoneCount(owned) > 0 && <span className="ms"> · ×{fmt(Math.pow(m.milestone, milestoneCount(owned)), n)}</span>}
@@ -524,8 +503,7 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
           </button>
         ) : block?.kind === 'max' ? (
           <button className="btn buy maxed" disabled title="Meer levert niets op: de bonus vlakt af. Bij elke functie die je doorgroeit komt er ruimte bij.">
-            ✓ Maximaal ({block.max})
-            <small>groei door voor meer</small>
+            ✓ Maximaal ({block.max})<small>groei door voor meer</small>
           </button>
         ) : block?.kind === 'span' ? (
           <button className="btn buy nodesk" disabled>
@@ -534,32 +512,36 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
           </button>
         ) : (
           <div className="buy-col">
-          <button className="btn buy" disabled={s.res[res] < cost || s.formatie > 0} onClick={() => actions.buyGen(g.id, 1)}>
-            Aannemen
-            {takeover > 0 && <small className="takeover">↓ neemt {takeover} van je over</small>}
-            {freeKids.length > 0 && (
-              <small className="takeover" title="Je nieuwe leidinggevende werft ze zelf, binnen een paar seconden, van het eigen formatiebudget">
-                👥 werft zelf {Math.floor(bossSpan(g.id, m))} {freeKids.length === 1 ? plural(freeKids[0]) : 'teamleden'}
-              </small>
-            )}
-            {d1 > 0 && (
-              <small className="gain">
-                +{fmt(d1 * amt, n, true)}/s{pct >= 0.5 && pct * amt < 10000 ? ` (+${pct * amt < 10 ? (pct * amt).toFixed(1).replace(".", ",") : Math.round(pct * amt)}%)` : ''}
-                {freeKids.length > 0 && `, incl. ${Math.floor(bossSpan(g.id, m))} ${freeKids.length === 1 ? plural(freeKids[0]) : 'teamleden'}`}
-              </small>
-            )}
-            <CostView cost={{ [res]: cost }} s={s} />
-          </button>
-          {maxN > 1 && s.res[res] >= genCost(g, owned, maxN, m) && (
-            <button className="btn-all" onClick={() => actions.buyGen(g.id, maxN)} title={`Neem er in één keer ${maxN} aan`}>
-              + alle {maxN}
+            <button className="btn buy" disabled={s.res[res] < cost || s.formatie > 0} onClick={() => actions.buyGen(g.id, 1)}>
+              Aannemen
+              {takeover > 0 && <small className="takeover">↓ neemt {takeover} van je over</small>}
+              {freeKids.length > 0 && (
+                <small className="takeover" title="Je nieuwe leidinggevende werft ze zelf, binnen een paar seconden, van het eigen formatiebudget">
+                  👥 werft zelf {Math.floor(bossSpan(g.id, m))} {freeKids.length === 1 ? plural(freeKids[0]) : 'teamleden'}
+                </small>
+              )}
+              {d1 > 0 && (
+                <small className="gain">
+                  +{fmt(d1 * amt, n, true)}/s
+                  {pct >= 0.5 && pct * amt < 10000 ? ` (+${pct * amt < 10 ? (pct * amt).toFixed(1).replace('.', ',') : Math.round(pct * amt)}%)` : ''}
+                  {freeKids.length > 0 && `, incl. ${Math.floor(bossSpan(g.id, m))} ${freeKids.length === 1 ? plural(freeKids[0]) : 'teamleden'}`}
+                </small>
+              )}
+              <CostView cost={{ [res]: cost }} s={s} />
             </button>
-          )}
+            {/* Altijd een plek voor "+ alle N", zodat de knop niet verspringt als hij (niet) beschikbaar is */}
+            {maxN > 1 && s.res[res] >= genCost(g, owned, maxN, m) ? (
+              <button className="btn-all" onClick={() => actions.buyGen(g.id, maxN)} title={`Neem er in één keer ${maxN} aan`}>
+                + alle {maxN}
+              </button>
+            ) : (
+              <span className="btn-all placeholder" aria-hidden>
+                + alle
+              </span>
+            )}
           </div>
         )}
       </div>
     </div>
   );
 }
-
-const fmtPct = (p: number) => (p >= 100 ? `×${(1 + p / 100).toFixed(1).replace('.', ',')}` : `+${Math.round(p)}%`);

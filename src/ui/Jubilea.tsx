@@ -60,6 +60,27 @@ export function Settings() {
           <p className="hint">Innovaties en promoties gaan nooit automatisch: je paraafjes zijn van jou.</p>
         </fieldset>
         <fieldset>
+          <legend>Hulp</legend>
+          <label>
+            <input type="checkbox" checked={!s.settings.assistantOff} onChange={(e) => actions.setting('assistantOff', !e.target.checked)} /> AI-assistent Ambi: advies over
+            de beste keuze, en een ⭐ in het menu
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={!s.settings.coachOff}
+              onChange={(e) => actions.setting('coachOff', !e.target.checked)}
+            />{' '}
+            Uitleg bij nieuwe onderdelen
+          </label>
+          {s.settings.coachDone && Object.keys(s.settings.coachDone).length > 0 && (
+            <button className="link" onClick={() => actions.setting('coachDone', {})}>
+              Alle uitleg opnieuw tonen
+            </button>
+          )}
+          <p className="hint">Zonder Ambi zie je nog wel wat elke aankoop oplevert; alleen het advies en de sterren verdwijnen.</p>
+        </fieldset>
+        <fieldset>
           <legend>Weergave</legend>
           <label>
             <input type="checkbox" checked={s.settings.reducedMotion} onChange={(e) => actions.setting('reducedMotion', e.target.checked)} /> Minder beweging

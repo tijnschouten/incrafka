@@ -79,16 +79,20 @@ function TreeNode({ u, st }: { u: UpgradeDef; st: UpgradeState }) {
   const cross = (u.requires ?? []).filter((r) => UPGRADE_BY_ID[r]?.branch !== u.branch);
   const n = opens(s, u);
   const opt = st === 'available' ? cachedOptions(s, rates).find((o) => o.kind === 'upg' && o.id === u.id) : undefined;
-  const isBest = !!opt && uiBest(s, rates)?.id === u.id;
+  const isBest = !!opt && !s.settings.assistantOff && uiBest(s, rates)?.id === u.id;
   const pct = opt ? (opt.gainPct >= 10 ? Math.round(opt.gainPct) : opt.gainPct.toFixed(1)) : null;
   return (
-    <button className={`tn card ${st} ${afford ? 'afford' : ''} ${isBest ? 'best' : ''}`} disabled={!afford} onClick={() => actions.buyUpgrade(u.id)} title={blocked ?? u.flavor}>
+    <button data-upg={u.id} className={`tn card ${st} ${afford ? 'afford' : ''} ${isBest ? 'best' : ''}`} disabled={!afford} onClick={() => actions.buyUpgrade(u.id)} title={blocked ?? u.flavor}>
       {isBest && <div className="best-badge">⭐ Beste keuze</div>}
       <div className="tn-name">{u.name}</div>
       <div className="tn-desc">{u.desc}</div>
       {cross.length > 0 && <div className="tn-req">via {cross.map(reqName).join(' + ')}</div>}
       {st === 'locked' && <div className="tn-lock">🔒 {u.lockText ?? `Vereist functie: ${RANKS[u.rank ?? 0].name}`}</div>}
-      {pct !== null && <div className="tn-gain" title="Zoveel stijgt je inkomen (incl. wat het opent of de collega's die in nieuwe ruimte passen)">📈 +{pct}% inkomen</div>}
+      {pct !== null ? (
+        <div className="tn-gain" title="Zoveel stijgt je inkomen (incl. wat het opent of de collega's die in nieuwe ruimte passen)">📈 +{String(pct).replace('.', ',')}% inkomen</div>
+      ) : (
+        st === 'available' && <div className="tn-gain placeholder" aria-hidden>&nbsp;</div>
+      )}
       {n > 0 && <div className="tn-opens">🔍 opent {n === 1 ? 'een nieuwe innovatie' : `${n} nieuwe innovaties`}</div>}
       <CostView cost={cost} s={s} />
     </button>

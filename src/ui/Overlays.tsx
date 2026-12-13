@@ -36,6 +36,8 @@ export function Notices() {
     const t = setTimeout(() => actions.dismissNotice(oldest.id), Math.max(500, 7000 - (Date.now() - oldest.at)));
     return () => clearTimeout(t);
   }, [s.notices.length, s.notices[0]?.id]);
+  // Met Ambi aan staan de meldingen als tekstballonnen in Ambi's kolom (zie AmbiDock); de timer blijft hier.
+  if (!s.settings.assistantOff && s.settings.introSeen) return null;
   return (
     <div className="notices" aria-live="polite">
       {s.notices.map((nt) => (

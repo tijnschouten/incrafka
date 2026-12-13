@@ -5,6 +5,7 @@ import { canAfford, complianceTime, upgradeCost } from '../engine/formulas';
 import { fmt, fmtTime } from '../engine/format';
 import { actions } from '../store';
 import { Bar, CostView, Panel, useS } from './common';
+import { bestChoice } from './best';
 
 const STEPS = ['DPIA opstellen', 'BIO-toets', 'Toets door de CIO-office', 'Archiefwet-check', 'Toegankelijkheidsaudit', 'Go/no-go-overleg', 'Go/no-go-overleg over het go/no-go-overleg'];
 
@@ -26,6 +27,8 @@ export function Compliance({ id }: { id: string }) {
 function Line({ line }: { line: string }) {
   const { s, rates } = useS();
   const tiers = UPGRADES.filter((u) => u.line === line);
+  const bc = bestChoice(s, rates);
+  const best = bc?.kind === 'career' ? bc.upg.id : bc?.kind === 'pick' && bc.pick.kind === 'upg' ? bc.pick.id : null;
   return (
     <ol className="tiers">
       {tiers.map((u, i) => {
@@ -43,7 +46,8 @@ function Line({ line }: { line: string }) {
         const blocked = upgradeBlocked(s, u);
         const afford = avail && canAfford(s, cost) && !blocked;
         return (
-          <li key={u.id} className={`tier ${owned ? 'owned' : avail ? 'avail' : 'locked'}`}>
+          <li key={u.id} data-upg={u.id} className={`tier ${owned ? 'owned' : avail ? 'avail' : 'locked'} ${best === u.id ? 'best' : ''}`}>
+            {best === u.id && <div className="best-badge">⭐ Beste keuze</div>}
             <span className="tier-n">{owned ? '✓' : i + 1}</span>
             <div className="tier-main">
               <b>{u.name}</b>

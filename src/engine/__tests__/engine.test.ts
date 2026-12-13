@@ -10,6 +10,8 @@ import { fmt } from '../format';
 import { evaluateOptions } from '../advice';
 import { canStillHire } from '../actions';
 import { deserialize, exportSave, hydrate, importSave, serialize } from '../save';
+import { COACH_STEPS, coachAllowed } from '../../ui/coachSteps';
+import { bestChoice, openTender } from '../../ui/best';
 import { initialState } from '../state';
 import { tick } from '../tick';
 
@@ -326,6 +328,37 @@ describe('bureaus en postvak', () => {
     s.settings.reorgMemoSeen = false;
     s.reorgs = 1;
     expect(firstReorgMoment(s, computeRates(s))).toBe(false);
+  });
+  it('uitleg: eerst stempelen, dan aannemen, en weg zodra je het gedaan hebt', () => {
+    const step = (st: ReturnType<typeof initialState>) => {
+      const r = computeRates(st);
+      if (!coachAllowed(st, r)) return null;
+      return COACH_STEPS.find((c) => !c.done(st) && c.when(st, r))?.id ?? null;
+    };
+    const s = initialState();
+    s.settings.introSeen = true;
+    s.res.paraaf = s.resLife.paraaf = 20;
+    expect(step(s)).toBe(null); // nog niet gestempeld: daar is de stempel-aanwijzing voor
+    s.stats.clicks = 12;
+    expect(step(s)).toBe('hire');
+    s.gens.stagiair = 1;
+    expect(step(s)).not.toBe('hire');
+    s.settings.coachOff = true;
+    expect(step(s)).toBe(null);
+  });
+  it('een vacature die je kunt uitzetten is de beste keuze, tot je hem uitzet', () => {
+    const s = initialState();
+    s.rank = 1; // nietmachine-operators mogen vanaf functie 1
+    s.gens.stagiair = 5;
+    s.res.paraaf = s.resRun.paraaf = s.resLife.paraaf = 2000;
+    const tender = openTender(s);
+    expect(tender).not.toBe(null);
+    expect(bestChoice(s, computeRates(s))?.kind).toBe('tender');
+    s.settings.assistantOff = true; // zonder hulp spelen: geen advies
+    expect(bestChoice(s, computeRates(s))).toBe(null);
+    s.settings.assistantOff = false;
+    startTender(s, tender!, computeMods(s));
+    expect(openTender(s)).not.toBe(tender);
   });
   it('een tijdelijke boost telt niet mee voor de functie-eis', () => {
     const s = initialState();

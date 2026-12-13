@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { DEBUG, actions, fastForward, useDev } from '../store';
+import { ConfirmButton } from './common';
 
 /** Klein ontwikkelpaneel linksonder: vooruitspoelen met de testbot. Niet zichtbaar voor spelers. */
 export function DevBar() {
@@ -30,6 +31,12 @@ export function DevBar() {
           <div className="row">
             <button className="btn" onClick={() => actions.debugGive('paraaf', 1000)}>paraaf ×1000</button>
             <button className="btn" onClick={() => actions.debugSv(100)}>+100 SV</button>
+          </div>
+          <div className="row">
+            <ConfirmButton className="btn danger" disabled={busy} onConfirm={actions.debugNewGame} confirmText="Ja, alles wissen">
+              Nieuwe game
+            </ConfirmButton>
+            <small>Wist deze save en begint als nieuwe speler, met brief en uitleg.</small>
           </div>
           {msg && <small>{msg}</small>}
         </div>

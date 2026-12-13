@@ -187,6 +187,12 @@ export interface Settings {
   jubileaSeenAt: number;
   /** Uitleg bij de eerste reorganisatie al getoond? */
   reorgMemoSeen?: boolean;
+  /** Uitlegstappen die al getoond/afgerond zijn (zie ui/coachSteps). */
+  coachDone?: Record<string, boolean>;
+  /** Geen uitleg meer tonen. */
+  coachOff?: boolean;
+  /** Zonder hulp spelen: geen advies van Ambi en geen ⭐-markeringen. */
+  assistantOff?: boolean;
   sound: boolean;
 }
 

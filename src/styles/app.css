@@ -868,3 +868,103 @@ body.phase-5 .archive-progress h3 { color: #1d4f7c; }
 .memo-cols li { margin: 3px 0; }
 .memo-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
 @media (max-width: 600px) { .memo-cols { grid-template-columns: 1fr; } }
+
+/* ── Uitleg (coach) ───────────────────────────────────────────────── */
+.coach-ring {
+  position: fixed; z-index: 60; pointer-events: none; border: 3px solid #e0a526; border-radius: 10px;
+  box-shadow: 0 0 0 4px rgba(224, 165, 38, 0.25); animation: coach-ring 1.4s ease-in-out infinite;
+}
+@keyframes coach-ring { 50% { box-shadow: 0 0 0 9px rgba(224, 165, 38, 0.1); } }
+.coach-bubble {
+  position: fixed; z-index: 61; background: #1d4f7c; color: #fff; border-radius: 10px; padding: 11px 13px 9px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28); font-size: 13.5px; line-height: 1.4; animation: coach-bubble-in 0.35s ease-out;
+}
+.coach-bubble p { margin: 4px 0 8px; }
+.coach-title { font-family: var(--serif); font-size: 15px; }
+.coach-bubble::after {
+  content: ''; position: absolute; left: calc(var(--arrow) - 8px); border: 8px solid transparent;
+}
+.coach-bubble[data-side="above"]::after { top: 100%; border-top-color: #1d4f7c; }
+.coach-bubble[data-side="below"]::after { bottom: 100%; border-bottom-color: #1d4f7c; }
+.coach-actions { display: flex; align-items: center; gap: 12px; }
+.coach-actions .btn.small { padding: 4px 12px; font-size: 13px; }
+.coach-off { color: #cfe0ef; font-size: 12px; }
+.reduced .coach-ring { animation: none; }
+@keyframes coach-bubble-in { from { opacity: 0; transform: translateY(6px); } }
+
+.tier.best { position: relative; outline: 2px solid #e0a526; background: #fffaea; padding-top: 12px; }
+
+/* ── Ambi, de AI-assistent: rondje rechtsonder ──────────────────── */
+.ambi-dock { position: fixed; right: 16px; bottom: 46px; z-index: 48; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.ambi-dock > * { pointer-events: auto; }
+.ambi-avatar { position: relative; width: 46px; height: 46px; border-radius: 50%; border: 2px solid #fff; display: grid; place-items: center; cursor: pointer;
+  background: linear-gradient(135deg, #2f6aa3, #7b4fb0); color: #fff; font-family: var(--serif); font-weight: 800; font-size: 21px; box-shadow: 0 4px 14px rgba(31, 42, 58, 0.3); transition: transform 0.12s; }
+.ambi-avatar:hover { transform: scale(1.06); }
+.as-online { position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: #2fa865; border: 2px solid #fff; }
+.ambi-dot { position: absolute; top: -3px; right: -3px; width: 13px; height: 13px; border-radius: 50%; background: #e0a526; border: 2px solid #fff; animation: ambi-dot 1.2s ease-in-out 3; }
+@keyframes ambi-dot { 50% { transform: scale(1.35); } }
+.ambi-pop, .ambi-say { position: relative; width: min(320px, calc(100vw - 24px)); border-radius: 12px; box-shadow: 0 8px 26px rgba(31, 42, 58, 0.25); animation: as-in 0.22s ease-out; }
+.ambi-pop { background: #fff; border: 1px solid #c4d3e3; padding: 10px 12px 9px; font-size: 13.5px; line-height: 1.4; }
+.ambi-pop::after, .ambi-say::after { content: ''; position: absolute; right: 16px; top: 100%; border: 8px solid transparent; border-top-color: #fff; }
+.ap-head { display: flex; align-items: baseline; gap: 6px; color: #1d4f7c; margin-bottom: 4px; }
+.ap-head small { color: var(--ink-soft); }
+.ap-close { margin-left: auto; background: none; border: none; font-size: 18px; line-height: 1; color: #8a93a0; cursor: pointer; padding: 0 2px; }
+.as-msg { display: block; }
+.as-msg::first-letter { text-transform: uppercase; }
+.as-where { margin-top: 3px; font-size: 12px; color: var(--ink-soft); }
+.ap-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.ap-foot .btn.small { padding: 4px 12px; font-size: 13px; }
+.ap-off { font-size: 11.5px; font-weight: 500; color: #7d8794; padding: 0; }
+.ap-disclaimer { margin-top: 6px; font-size: 10.5px; font-style: italic; color: #8a93a0; }
+.ambi-say { text-align: left; font: inherit; font-size: 13px; line-height: 1.4; background: #1d4f7c; color: #fff; border: none; padding: 9px 12px; cursor: pointer; }
+.ambi-say::after { border-top-color: #1d4f7c; }
+.ambi-say .bp-gain { color: #9fe0b4; }
+.ambi-say-more { display: block; margin-top: 3px; font-size: 11px; color: #cfe0ef; }
+@keyframes as-in { from { opacity: 0; transform: translateY(4px); } }
+/* Meldingen komen van Ambi: tekstballonnen boven het rondje */
+.notices.by-ambi { position: static; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: none; }
+.notices.by-ambi .notice { border-radius: 12px 12px 4px 12px; max-width: 320px; }
+.notice-from { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; opacity: 0.7; margin-bottom: 1px; }
+@media (max-width: 860px) {
+  .ambi-dock { right: 10px; bottom: calc(70px + env(safe-area-inset-bottom)); }
+  .ambi-avatar { width: 42px; height: 42px; font-size: 19px; }
+  .notices.by-ambi .notice { max-width: min(320px, calc(100vw - 20px)); }
+}
+
+/* Snel klikken mag geen tekst selecteren (en op mobiel niet inzoomen of een menu openen). */
+.loket, .stamp-btn, .paper, button, .btn, .mnav, .tabs, .subtabs, .event, .pv-card, .gen-buy {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+}
+
+/* ── Rust: vaste maten, zodat tegels en knoppen niet verspringen als getallen of regels veranderen ── */
+body { font-variant-numeric: tabular-nums; }
+.gen-buy { width: 196px; min-width: 0; flex: none; align-self: stretch; align-items: center; }
+.gen-buy .buy-col { width: 100%; }
+.gen-buy > .btn, .gen-buy .buy-col > .btn.buy, .gen-buy .tender-progress { width: 100%; min-height: 88px; box-sizing: border-box; justify-content: center; }
+.btn-all.placeholder { visibility: hidden; }
+.tn.card { min-height: 128px; }
+.tn-gain.placeholder { visibility: hidden; }
+.pv-card { min-height: 88px; }
+.prod { min-width: 172px; }
+.res { min-width: 150px; }
+.badge.count { min-width: 18px; text-align: center; box-sizing: border-box; }
+@media (max-width: 600px) { .gen-buy { width: auto; } .gen-buy > .btn, .gen-buy .buy-col > .btn.buy, .gen-buy .tender-progress { min-height: 64px; } }
+@media (max-width: 860px) { .prod { min-width: 0; } .res { min-width: 118px; } }
+.gen-buy .tender-progress { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+
+/* Leesbare knoppen op donkere ballonnen */
+.coach-actions .btn.small { background: #fff; color: #1d4f7c; border-color: #fff; font-weight: 700; }
+.coach-actions .btn.small:hover { background: #e8f0f8; }
+.coach-off { color: #dbe7f3; text-decoration: underline; text-underline-offset: 2px; }
+.ap-confirm { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #fdf6e3; border: 1px solid #e8cf86; font-size: 12.5px; }
+.ap-confirm p { margin: 0 0 6px; }
+.ap-confirm-row { display: flex; gap: 6px; }
+
+/* Medewerkers: één regel naast de titel in plaats van een functietegel */
+.span-sub { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; color: var(--ink); }
+.span-sub .span-dots { flex-wrap: nowrap; }
+.span-sub .span-dots span { width: 10px; height: 10px; }
+.span-sub.full .span-dots span.on { background: #b3261e; border-color: #b3261e; }
+.span-full { font-size: 11px; font-weight: 700; color: #fff; background: #b3261e; border-radius: 8px; padding: 0 6px; }
+.span-sub .rs-career { padding: 0; }
+@media (max-width: 600px) { .span-sub { flex-wrap: wrap; white-space: normal; row-gap: 2px; } }
