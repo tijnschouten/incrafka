@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { ShareButton } from './Share';
 import { EVENT_BY_ID } from '../data/events';
@@ -16,7 +17,7 @@ export function EventPopup() {
   if (!ev) return null;
   const total = s.event.id === 'voorwaarden' ? 20 : 13;
   return (
-    <div className={`event ${ev.good ? 'good' : 'bad'}`} style={{ left: `${s.event.x * 100}%`, top: `${s.event.y * 100}%` }} role="alertdialog" aria-label={ev.title}>
+    <div className={`event ${ev.good ? 'good' : 'bad'}`} style={{ '--ex': `${s.event.x * 100}vw`, '--ey': `${s.event.y * 100}vh` } as React.CSSProperties} role="alertdialog" aria-label={ev.title}>
       <div className="event-title">{ev.title}</div>
       <div className="event-text">{ev.text}</div>
       <button className="btn big" onClick={actions.clickEvent}>

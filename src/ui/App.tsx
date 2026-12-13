@@ -19,8 +19,8 @@ import { ArchiveProgress, Autonomie, Tools } from './Tools';
 import { SHOP_KINDS, Upgrades, affordableCount } from './Upgrades';
 import { useS } from './common';
 import type { GameState } from '../engine/types';
-import { canPromote, type Rates } from '../engine/formulas';
-import { uiBest } from '../engine/advice';
+import { type Rates } from '../engine/formulas';
+import { bestChoice, bestGroup } from './best';
 
 interface TabDef {
   id: string;
@@ -104,10 +104,16 @@ export function App() {
     document.body.className = `phase-${s.phase} ${s.settings.reducedMotion ? 'reduced' : ''} ${s.buffs.some((b) => b.all && b.all < 1) ? 'outage' : ''}`;
   });
 
-  const promoReady = canPromote(s, rates.mods, rates.basePps);
   // Functies die je in het Functiehuis kunt aanstellen (na een reorganisatie)
   const skillsReady = SKILLS.filter((n) => skillState(s, n.id, rates.mods) === 'available' && s.sv >= n.cost).length;
-  const bestIsUpg = uiBest(s, rates)?.kind === 'upg';
+  // Eén ⭐ in de navigatie: daar staat de beste keuze van dit moment (zelfde bron als de ⭐-kaart).
+  const bestG = bestGroup(bestChoice(s, rates));
+  const star = (title: string) => <span key={`star-${bestG}`} className="badge count star" title={title}>⭐</span>;
+  const STAR_TITLE: Record<string, string> = {
+    werk: 'De beste keuze van dit moment: iemand aannemen',
+    innovaties: 'De beste keuze van dit moment is een innovatie',
+    loopbaan: 'De beste keuze van dit moment: doorgroeien of reorganiseren',
+  };
   const goWerk = (group: string) => {
     const leaves = visible.filter((t) => t.group === group);
     const remembered = leaves.find((t) => t.id === lastInGroup[group]) ?? leaves[0];
@@ -118,11 +124,11 @@ export function App() {
   const mItems: { id: string; icon: string; label: string; on: boolean; badge?: React.ReactNode; click: () => void }[] = [
     { id: 'loket', icon: '🖋️', label: 'Loket', on: mview === 'loket', badge: s.inbox.items.length > 0 ? <span className="badge count">{s.inbox.items.length}</span> : null, click: () => setMview('loket') },
     { id: 'kantoor', icon: '🏢', label: 'Kantoor', on: mview === 'kantoor', click: () => setMview('kantoor') },
-    { id: 'werk', icon: '👥', label: 'Team', on: mview === 'werk' && current.group === 'werk', click: () => goWerk('werk') },
+    { id: 'werk', icon: '👥', label: 'Team', on: mview === 'werk' && current.group === 'werk', badge: bestG === 'werk' ? star(STAR_TITLE.werk) : null, click: () => goWerk('werk') },
     ...(visible.some((t) => t.group === 'innovaties')
-      ? [{ id: 'innovaties', icon: '💡', label: 'Innovaties', on: mview === 'werk' && current.group === 'innovaties', badge: bestIsUpg ? <span className="badge count star">⭐</span> : upgCount > 0 ? <span className="badge count">{upgCount}</span> : null, click: () => goWerk('innovaties') }]
+      ? [{ id: 'innovaties', icon: '💡', label: 'Innovaties', on: mview === 'werk' && current.group === 'innovaties', badge: bestG === 'innovaties' ? star(STAR_TITLE.innovaties) : upgCount > 0 ? <span className="badge count">{upgCount}</span> : null, click: () => goWerk('innovaties') }]
       : []),
-    { id: 'loopbaan', icon: '📈', label: 'Loopbaan', on: mview === 'werk' && current.group === 'loopbaan', badge: promoReady ? <span className="badge count promo">!</span> : skillsReady > 0 ? <span className="badge count">{skillsReady}</span> : null, click: () => goWerk('loopbaan') },
+    { id: 'loopbaan', icon: '📈', label: 'Loopbaan', on: mview === 'werk' && current.group === 'loopbaan', badge: bestG === 'loopbaan' ? star(STAR_TITLE.loopbaan) : skillsReady > 0 ? <span className="badge count">{skillsReady}</span> : null, click: () => goWerk('loopbaan') },
     { id: 'meer', icon: '⋯', label: 'Meer', on: mview === 'werk' && ['luma', 'jubilea', 'instellingen'].includes(current.group), badge: newJub > 0 ? <span className="badge count jub">{newJub}</span> : null, click: () => goWerk(visible.some((t) => t.group === 'luma') ? 'luma' : visible.some((t) => t.group === 'jubilea') ? 'jubilea' : 'instellingen') },
   ];
 
@@ -149,12 +155,10 @@ export function App() {
                   <span className="tab-icon">{g.icon}</span> {g.label}
                   {g.id === 'jubilea' && newJub > 0 ? (
                     <span className="badge count jub" title="Nieuwe jubilea">{newJub}</span>
-                  ) : g.id === 'innovaties' && bestIsUpg ? (
-                    <span className="badge count star" title="De beste keuze van dit moment is een innovatie">⭐</span>
+                  ) : g.id === bestG ? (
+                    star(STAR_TITLE[g.id])
                   ) : g.id === 'innovaties' && upgCount > 0 ? (
                     <span className="badge count" title="Innovaties die je nu kunt betalen">{upgCount}</span>
-                  ) : g.id === 'loopbaan' && canPromote(s, rates.mods, rates.basePps) ? (
-                    <span className="badge count promo" title="Je voldoet aan de functie-eisen">!</span>
                   ) : g.id === 'loopbaan' && skillsReady > 0 ? (
                     <span className="badge count" title="Functies die je in het Functiehuis kunt aanstellen">{skillsReady}</span>
                   ) : (

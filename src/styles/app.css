@@ -319,7 +319,11 @@ h3 { font-size: 15px; margin: 16px 0 8px; color: var(--ink-soft); }
 
 /* ── Overlays ─────────────────────────────────────────────────────── */
 .event {
-  position: fixed; z-index: 30; width: 270px; background: #fff; border: 2px solid var(--good); border-radius: 8px; padding: 12px;
+  /* Willekeurige plek, maar altijd helemaal binnen beeld (ook op een smal scherm). */
+  --ew: min(270px, calc(100vw - 16px));
+  left: clamp(8px, var(--ex, 30vw), calc(100vw - var(--ew) - 8px));
+  top: clamp(8px, var(--ey, 30vh), calc(100dvh - 230px - var(--ebottom, 40px)));
+  position: fixed; z-index: 45; width: var(--ew); box-sizing: border-box; max-height: calc(100dvh - 16px); overflow: auto; background: #fff; border: 2px solid var(--good); border-radius: 8px; padding: 12px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); animation: popIn 0.3s cubic-bezier(0.2, 1.6, 0.5, 1); display: flex; flex-direction: column; gap: 8px;
 }
 .event.bad { border-color: var(--stamp); }
@@ -714,6 +718,7 @@ html, body { overflow-x: hidden; }
   .app.mv-werk:not(.mg-luma):not(.mg-jubilea):not(.mg-instellingen) .tabs { display: none; }
   .app.mv-werk .subtabs { margin-top: 0; }
   .ticker { display: none; }
+  .event { --ebottom: calc(62px + env(safe-area-inset-bottom)); }
   .mnav {
     display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--card); border-top: 1px solid var(--line);
     box-shadow: 0 -2px 10px rgba(40, 30, 10, 0.08); padding-bottom: env(safe-area-inset-bottom);
@@ -805,6 +810,10 @@ body.phase-5 .archive-progress h3 { color: #1d4f7c; }
 .prod-trend.down { color: #ffd2cc; }
 .prod-goal { font-size: 10.5px; opacity: 0.9; white-space: nowrap; }
 .badge.count.star { background: #e0a526; color: #1f2a3a; }
+/* De ⭐ springt even op als hij naar een andere tab verhuist; daarna staat hij stil (niet te druk). */
+.tab .badge.count.star, .mnav .badge.count.star, .badge.count.star { animation: star-pop 0.7s cubic-bezier(0.2, 1.8, 0.5, 1) 2; }
+@keyframes star-pop { 0% { transform: scale(0.3) rotate(-30deg); } 60% { transform: scale(1.35) rotate(8deg); } 100% { transform: none; } }
+.reduced .badge.count.star { animation: none; }
 .career-hint.stuck { background: #fff3cf; border: 1px solid #e3c08c; padding: 5px 8px; border-radius: 6px; color: var(--ink); }
 @media (max-width: 860px) { .prod { order: 2; min-width: 0; flex: 1 1 auto; flex-direction: row; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 4px 10px; } .prod-val { font-size: 17px; } }
 .best-pick.promo { background: #e6eef7; border-color: #9fb9d6; }

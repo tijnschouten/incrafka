@@ -4,7 +4,7 @@ import { BOSS, CHILDREN, GEN_RANK, IN_LINE, RANKS, phaseOpenedBy } from '../data
 import { PHASES } from '../data/phases';
 import { buyAmountFor, canStillHire, upgradeAvailable } from '../engine/actions';
 import {
-  bossRoom, bossSpan, canAfford, computeRates, costRes, delegatedTo, directReports, genCap, genCost, genVisible, hireBlock, milestoneCount, nextMilestone, promotionCost, promotionPps, canPromote, reorgAdvice, reorgGain, tenderTime, upgradeCost, yourSpan,
+  bossRoom, bossSpan, computeRates, costRes, delegatedTo, directReports, genCap, genCost, genVisible, hireBlock, milestoneCount, nextMilestone, promotionCost, promotionPps, canPromote, reorgGain, tenderTime, yourSpan,
   type Mods, type Rates,
 } from '../engine/formulas';
 import { fmt, fmtTime } from '../engine/format';
@@ -12,6 +12,7 @@ import type { GameState, GeneratorDef } from '../engine/types';
 import { actions } from '../store';
 import { UpgradeHint } from './Upgrades';
 import { ShareButton } from './Share';
+import { bestChoice } from './best';
 import { UPGRADES, UPGRADE_BY_ID } from '../data/upgrades';
 import { uiBest } from '../engine/advice';
 import { Amount, Bar, CostView, Panel, RES_META, useS } from './common';
@@ -234,8 +235,8 @@ export function Generators({ go }: { go?: (tab: string) => void } = {}) {
 /** De beste keuze van dit moment: personeel of een innovatie, eventueel om voor te sparen. */
 function BestPick({ go }: { go?: (tab: string) => void }) {
   const { s, rates } = useS();
-  const pick = uiBest(s, rates);
-  if (RANKS[s.rank + 1] && canPromote(s, rates.mods, rates.basePps))
+  const best = bestChoice(s, rates);
+  if (best?.kind === 'promo')
     return (
       <div className="best-pick promo">
         <span>
@@ -246,13 +247,11 @@ function BestPick({ go }: { go?: (tab: string) => void }) {
         </button>
       </div>
     );
-  // Innovaties die doorgroeien zelf makkelijker maken (geen extra productie, wel lagere functie-eisen)
-  const career = RANKS[s.rank + 1] && UPGRADES.find((u) => u.effects.some((e) => e.t === 'rankCost') && upgradeAvailable(s, u) && canAfford(s, upgradeCost(u, rates.mods)));
-  if (career)
+  if (best?.kind === 'career')
     return (
       <div className="best-pick upg">
         <span>
-          ⭐ <b>Beste keuze nu</b>: innovatie <b>{career.name}</b> <span className="bp-gain">{career.desc}</span>
+          ⭐ <b>Beste keuze nu</b>: innovatie <b>{best.upg.name}</b> <span className="bp-gain">{best.upg.desc}</span>
         </span>
         <button className="link" onClick={() => go?.('innovaties')}>
           naar de Innovatieboom →
@@ -260,9 +259,9 @@ function BestPick({ go }: { go?: (tab: string) => void }) {
       </div>
     );
   const explain = 'Vergelijkt personeel én innovaties: wat verdient zich het snelst terug, inclusief de tijd die je nog moet sparen. Overleg en Kamerbrieven tellen mee via de bonus die ze na een minuut op je paraafjes geven.';
-  if (!pick) {
-    const adv = reorgAdvice(s, rates);
-    if (adv.gain > 0)
+  if (best?.kind !== 'pick') {
+    if (best?.kind === 'reorg') {
+      const adv = best.adv;
       return (
         <div className="best-pick reorg">
           <span>
@@ -274,8 +273,10 @@ function BestPick({ go }: { go?: (tab: string) => void }) {
           </button>
         </div>
       );
+    }
     return <p className="best-explain" title={explain}>⭐ <b>Beste keuze</b>: niets dat zich nu snel terugverdient. Spaar voor je volgende functie.</p>;
   }
+  const pick = best.pick;
   const name = pick.kind === 'gen' ? GEN_BY_ID[pick.id].name : UPGRADE_BY_ID[pick.id].name;
   const pct = pick.gainPct >= 10 ? Math.round(pick.gainPct) : pick.gainPct.toFixed(1);
   return (
@@ -543,7 +544,8 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
             )}
             {d1 > 0 && (
               <small className="gain">
-                +{fmt(d1 * amt, n, true)}/s{pct >= 0.5 && pct * amt < 10000 ? ` (+${pct * amt < 10 ? (pct * amt).toFixed(1) : Math.round(pct * amt)}%)` : ''}
+                +{fmt(d1 * amt, n, true)}/s{pct >= 0.5 && pct * amt < 10000 ? ` (+${pct * amt < 10 ? (pct * amt).toFixed(1).replace(".", ",") : Math.round(pct * amt)}%)` : ''}
+                {freeKids.length > 0 && `, incl. ${Math.floor(bossSpan(g.id, m))} ${freeKids.length === 1 ? plural(freeKids[0]) : 'teamleden'}`}
               </small>
             )}
             <CostView cost={{ [res]: cost }} s={s} />
