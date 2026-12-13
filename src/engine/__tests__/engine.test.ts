@@ -13,6 +13,7 @@ import { deserialize, exportSave, hydrate, importSave, serialize } from '../save
 import { COACH_STEPS, coachAllowed } from '../../ui/coachSteps';
 import { bestChoice, openTender } from '../../ui/best';
 import { initialState } from '../state';
+import type { GameState } from '../types';
 import { tick } from '../tick';
 
 describe('kosten', () => {
@@ -359,6 +360,42 @@ describe('bureaus en postvak', () => {
     s.settings.assistantOff = false;
     startTender(s, tender!, computeMods(s));
     expect(openTender(s)).not.toBe(tender);
+  });
+  it('Ambi raadt geen innovatie aan zolang het tabblad Innovaties nog niet zichtbaar is', () => {
+    const s = initialState();
+    s.stats.clicks = 200;
+    s.stats.playTime = 60;
+    s.gens.stagiair = 1;
+    s.res.paraaf = s.resRun.paraaf = s.resLife.paraaf = 40;
+    const r = computeRates(s);
+    // zonder die regel zou er wel een innovatie tussen zitten
+    expect(evaluateOptions(s, r, { includeUnaffordable: true }).some((o) => o.kind === 'upg' && o.wait < 120)).toBe(true);
+    const b = bestChoice(s, r);
+    expect(b?.kind === 'pick' && b.pick.kind === 'upg').toBe(false);
+  });
+  it('heb je genoeg gespaard voor de beste koop, dan blijft dat de beste koop', () => {
+    const s = initialState();
+    s.settings.introSeen = true;
+    s.rank = 1;
+    s.stats.clicks = 300;
+    s.gens = { stagiair: 12, junior: 2 } as GameState['gens'];
+    s.upgrades = { k_tweedestempel: true } as GameState['upgrades'];
+    s.res.paraaf = s.resRun.paraaf = 0;
+    s.resLife.paraaf = 10_000;
+    s.tenderDone.nietmachine = true;
+    let saved: string | null = null;
+    let checked = 0;
+    for (let i = 0; i < 1200; i++) {
+      tick(s, 0.5);
+      s.stats.playTime += 0.5;
+      const b = bestChoice(s, computeRates(s));
+      const key = b?.kind === 'pick' ? `${b.pick.kind}:${b.pick.id}` : null;
+      if (saved) {
+        expect(key).toBe(saved);
+        checked++;
+      } else if (b?.kind === 'pick' && b.pick.wait === 0) saved = key;
+    }
+    expect(checked).toBeGreaterThan(10);
   });
   it('een tijdelijke boost telt niet mee voor de functie-eis', () => {
     const s = initialState();

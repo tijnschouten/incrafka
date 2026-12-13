@@ -1,7 +1,7 @@
 import { RANKS } from '../data/hierarchy';
 import { UPGRADES, UPGRADE_BY_ID } from '../data/upgrades';
 import { upgradeAvailable } from '../engine/actions';
-import { uiBest, type Option } from '../engine/advice';
+import { cachedOptions, type Option } from '../engine/advice';
 import { canAfford, canPromote, genVisible, rankAllows, reorgAdvice, upgradeCost, type Rates, type ReorgAdvice } from '../engine/formulas';
 import { GENERATORS } from '../data/generators';
 import type { GameState, UpgradeDef } from '../engine/types';
@@ -20,14 +20,55 @@ export function bestChoice(s: GameState, rates: Rates): BestChoice {
   // Een vacature uitzetten kost niets en loopt op de achtergrond: altijd meteen doen.
   const tender = openTender(s);
   if (tender) return { kind: 'tender', id: tender };
+  // Heb je al genoeg gespaard voor het vorige advies? Dan blijft dat staan tot je het koopt (daarna pas doorgroeien).
+  const kept = keptPick(s, rates);
+  if (kept && kept.wait === 0) return { kind: 'pick', pick: kept };
   if (RANKS[s.rank + 1] && canPromote(s, rates.mods, rates.basePps)) return { kind: 'promo' };
   // Innovaties die doorgroeien zelf makkelijker maken (geen extra productie, wel lagere functie-eisen)
-  const career = RANKS[s.rank + 1] && UPGRADES.find((u) => u.effects.some((e) => e.t === 'rankCost') && upgradeAvailable(s, u) && canAfford(s, upgradeCost(u, rates.mods)));
+  const career =
+    RANKS[s.rank + 1] &&
+    UPGRADES.find((u) => u.effects.some((e) => e.t === 'rankCost') && upgradeAvailable(s, u) && upgradeTabOpen(s, u.id) && canAfford(s, upgradeCost(u, rates.mods)));
   if (career) return { kind: 'career', upg: career };
-  const pick = uiBest(s, rates);
+  const pick = stablePick(s, rates);
   if (pick) return { kind: 'pick', pick };
   const adv = reorgAdvice(s, rates);
   return adv.gain > 0 ? { kind: 'reorg', adv } : null;
+}
+
+/** Wanneer de tabbladen met innovaties verschijnen (gedeeld met de navigatie, zodat Ambi niets aanraadt wat je nog niet ziet). */
+export const INNOV_TAB_OPEN: Record<'innovaties' | 'tools' | 'autonomie', (s: GameState) => boolean> = {
+  innovaties: (s) => s.resLife.paraaf >= 50,
+  tools: (s) => s.maxPhase >= 2,
+  autonomie: (s) => s.resLife.paraaf >= 5_000,
+};
+export const upgradeTabOpen = (s: GameState, id: string) => INNOV_TAB_OPEN[upgradeTab(id)](s);
+
+/** Een nieuw advies moet duidelijk beter zijn dan het vorige, anders blijft het vorige staan (geen geflipper). */
+const SWITCH_MARGIN = 0.75;
+let lastPick: string | null = null;
+const optKey = (o: Option) => `${o.kind}:${o.id}`;
+
+/** Opties die je nu kunt zien en waarvoor je hooguit twee minuten hoeft te sparen. */
+function candidates(s: GameState, rates: Rates): Option[] {
+  return cachedOptions(s, rates).filter((o) => o.wait < 120 && (o.kind === 'gen' || upgradeTabOpen(s, o.id)));
+}
+
+/** Het vorige advies, als het nog steeds een goede optie is (nog niet gekocht, nog te koop). */
+function keptPick(s: GameState, rates: Rates): Option | null {
+  return lastPick ? (candidates(s, rates).find((o) => optKey(o) === lastPick) ?? null) : null;
+}
+
+/**
+ * De beste koop, maar stabiel: het vorige advies blijft staan tot je het koopt, tenzij er iets
+ * duidelijk beters bijkomt. Zo spaar je niet voor iets dat net voor de finish geen beste koop meer is.
+ */
+export function stablePick(s: GameState, rates: Rates): Option | null {
+  const all = candidates(s, rates);
+  const top = all[0] ?? null;
+  const kept = keptPick(s, rates);
+  const pick = kept && (!top || kept.wait === 0 || top.score > kept.score * SWITCH_MARGIN) ? kept : top;
+  lastPick = pick ? optKey(pick) : null;
+  return pick;
 }
 
 /** Een functie waarvoor je nu een vacature kunt uitzetten (nog niet gestart). */

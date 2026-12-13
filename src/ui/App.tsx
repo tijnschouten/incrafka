@@ -20,7 +20,7 @@ import { SHOP_KINDS, Upgrades, affordableCount } from './Upgrades';
 import { useS } from './common';
 import type { GameState } from '../engine/types';
 import { type Rates } from '../engine/formulas';
-import { bestChoice, bestGroup, bestTab } from './best';
+import { INNOV_TAB_OPEN, bestChoice, bestGroup, bestTab } from './best';
 import { Coach } from './Coach';
 import { AmbiDock } from './AmbiDock';
 
@@ -35,9 +35,9 @@ interface TabDef {
 
 const TABS: TabDef[] = [
   { id: 'medewerkers', group: 'werk', label: 'Medewerkers', icon: '👥', visible: () => true, render: (go) => <Generators go={go} /> },
-  { id: 'innovaties', group: 'innovaties', label: 'Innovaties', icon: '💡', visible: (s) => s.resLife.paraaf >= 50, render: () => <Upgrades /> },
-  { id: 'tools', group: 'innovaties', label: 'Informatievoorziening', icon: '🧰', visible: (s) => s.maxPhase >= 2, render: () => <Tools /> },
-  { id: 'autonomie', group: 'innovaties', label: 'Digitale Autonomie', icon: '🛡️', visible: (s) => s.resLife.paraaf >= 5_000, render: () => <Autonomie /> },
+  { id: 'innovaties', group: 'innovaties', label: 'Innovaties', icon: '💡', visible: INNOV_TAB_OPEN.innovaties, render: () => <Upgrades /> },
+  { id: 'tools', group: 'innovaties', label: 'Informatievoorziening', icon: '🧰', visible: INNOV_TAB_OPEN.tools, render: () => <Tools /> },
+  { id: 'autonomie', group: 'innovaties', label: 'Digitale Autonomie', icon: '🛡️', visible: INNOV_TAB_OPEN.autonomie, render: () => <Autonomie /> },
   { id: 'doorgroeien', group: 'loopbaan', label: 'Doorgroeien', icon: '📈', visible: () => true, render: () => <Career /> },
   { id: 'reorg', group: 'loopbaan', label: 'Reorganisatie', icon: '🔄', visible: (s) => s.reorgs > 0 || s.kabinetten > 0 || s.resRun.paraaf >= REORG_MIN / 30, render: () => <Reorganisatie /> },
   { id: 'functiehuis', group: 'loopbaan', label: 'Functiehuis', icon: '🏛️', visible: (s) => s.svTotal > 0 || s.sv > 0 || Object.keys(s.skills).length > 0 || s.reorgs > 0, render: () => <SkillTree /> },

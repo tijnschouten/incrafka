@@ -32,7 +32,7 @@ import { ShareButton } from './Share';
 import { bestChoice } from './best';
 
 import { UPGRADES } from '../data/upgrades';
-import { uiBest } from '../engine/advice';
+import { uiBest, type Option } from '../engine/advice';
 import { Amount, Bar, CostView, Panel, RES_META, useS } from './common';
 
 /** Horizon waarmee overleg/kamerbrieven worden omgerekend naar paraafjes. */
@@ -222,8 +222,8 @@ export function Generators({ go }: { go?: (tab: string) => void } = {}) {
       {phases.map((p) => {
         const gens = visible.filter((g) => g.phase === p);
         const total = gens.reduce((a, g) => a + (g.produces === 'paraaf' ? (rates.genProd[g.id] ?? 0) : 0), 0);
-        const pick = uiBest(s, rates);
-        const hasBest = pick?.kind === 'gen' && gens.some((g) => g.id === pick.id);
+        const bc = bestChoice(s, rates);
+        const hasBest = bc?.kind === 'pick' && bc.pick.kind === 'gen' && gens.some((g) => g.id === (bc.pick as Option).id);
         return (
           <div key={p} className="gen-group">
             <button className="gen-group-head" onClick={() => setOpen({ ...open, [p]: !isOpen(p) })} aria-expanded={isOpen(p)}>

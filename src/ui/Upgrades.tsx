@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { FINALE_ID, INNOVATION_BRANCHES, TOOL_LINES, UPGRADES, UPGRADE_BY_ID } from '../data/upgrades';
 import { RANKS } from '../data/hierarchy';
-import { cachedOptions, uiBest } from '../engine/advice';
+import { cachedOptions } from '../engine/advice';
+import { bestChoice } from './best';
 import { Compliance } from './Tools';
 import { upgradeAvailable, upgradeBlocked, upgradeState, type UpgradeState } from '../engine/actions';
 import { canAfford, upgradeCost } from '../engine/formulas';
@@ -79,7 +80,8 @@ function TreeNode({ u, st }: { u: UpgradeDef; st: UpgradeState }) {
   const cross = (u.requires ?? []).filter((r) => UPGRADE_BY_ID[r]?.branch !== u.branch);
   const n = opens(s, u);
   const opt = st === 'available' ? cachedOptions(s, rates).find((o) => o.kind === 'upg' && o.id === u.id) : undefined;
-  const isBest = !!opt && !s.settings.assistantOff && uiBest(s, rates)?.id === u.id;
+  const bc = bestChoice(s, rates);
+  const isBest = !!opt && bc?.kind === 'pick' && bc.pick.kind === 'upg' && bc.pick.id === u.id;
   const pct = opt ? (opt.gainPct >= 10 ? Math.round(opt.gainPct) : opt.gainPct.toFixed(1)) : null;
   return (
     <button data-upg={u.id} className={`tn card ${st} ${afford ? 'afford' : ''} ${isBest ? 'best' : ''}`} disabled={!afford} onClick={() => actions.buyUpgrade(u.id)} title={blocked ?? u.flavor}>
