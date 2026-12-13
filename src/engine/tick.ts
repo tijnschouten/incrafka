@@ -17,7 +17,7 @@ export interface TickOptions {
 }
 
 let slowAcc = 0;
-/** Budget van het Vliegwiel, als deel van je productie (extra, gaat niet van jouw paraafjes af). */
+/** Budget van het Tandwiel, als deel van je productie (extra, gaat niet van jouw paraafjes af). */
 export const VLIEGWIEL_SHARE = 0.25;
 
 /** Eén simulatiestap van dt seconden. Muteert de state. */
@@ -133,7 +133,7 @@ function slowChecks(s: GameState, rates: Rates, elapsed = 0.5) {
   // Leidinggevenden nemen zelf aan zodra jij drie lagen hoger zit
   delegateHires(s, m, 0.5, rates.pps.paraaf);
 
-  // Vliegwiel werft zelf medewerkers, van een eigen budget (extra, gratis): jouw paraafjes blijven van jou.
+  // Tandwiel werft zelf medewerkers, van een eigen budget (extra, gratis): jouw paraafjes blijven van jou.
   // Innovaties en promoties gaan nooit automatisch: dat zijn jouw keuzes.
   if (m.autobuyGens && s.settings.autobuyGens && s.formatie <= 0) vliegwielHires(s, m, rates, elapsed);
   else s.autoBudget = 0;
@@ -163,7 +163,7 @@ export function applyOffline(s: GameState, seconds: number): number {
   return capped;
 }
 
-/** Vliegwiel neemt zelf aan in de lagen die jij beheert (gratis, uit het eigen Vliegwiel-budget). */
+/** Tandwiel neemt zelf aan in de lagen die jij beheert (gratis, uit het eigen Tandwiel-budget). */
 function vliegwielHires(s: GameState, m: Mods, rates: Rates, elapsed: number) {
   const pps = Math.max(0, rates.pps.paraaf);
   const todo = GENERATORS.filter(

@@ -13,6 +13,8 @@ import { Luma } from './Luma';
 import { Ending, EventPopup, Formatie, Intro, Notices, Ticker, OtherTab } from './Overlays';
 import { Bezuinigingen, Kabinet, Reorganisatie } from './Prestige';
 import { SkillTree } from './SkillTree';
+import { SKILLS } from '../data/skilltree';
+import { skillState } from '../engine/actions';
 import { ArchiveProgress, Autonomie, Tools } from './Tools';
 import { SHOP_KINDS, Upgrades, affordableCount } from './Upgrades';
 import { useS } from './common';
@@ -39,7 +41,7 @@ const TABS: TabDef[] = [
   { id: 'functiehuis', group: 'loopbaan', label: 'Functiehuis', icon: '🏛️', visible: (s) => s.svTotal > 0 || s.sv > 0 || Object.keys(s.skills).length > 0 || s.reorgs > 0, render: () => <SkillTree /> },
   { id: 'bezuinigingen', group: 'loopbaan', label: 'Bezuinigingen', icon: '✂️', visible: (s) => s.reorgs >= 2 || Object.keys(s.challengeDone).length > 0, render: () => <Bezuinigingen /> },
   { id: 'kabinet', group: 'loopbaan', label: 'Kabinet', icon: '👑', visible: (s) => s.maxPhase >= 5 || s.kabinetten > 0, render: () => <Kabinet /> },
-  { id: 'luma', group: 'luma', label: 'LUMA', icon: '📊', visible: (_s, r) => r.mods.tabLuma, render: () => <Luma /> },
+  { id: 'luma', group: 'luma', label: 'LAMA', icon: '🦙', visible: (_s, r) => r.mods.tabLuma, render: () => <Luma /> },
   { id: 'jubilea', group: 'jubilea', label: 'Jubilea', icon: '🏅', visible: (s) => Object.keys(s.achievements).length > 0, render: () => <Jubilea /> },
   { id: 'instellingen', group: 'instellingen', label: 'Instellingen', icon: '⚙️', visible: () => true, render: () => <Settings /> },
 ];
@@ -48,7 +50,7 @@ const GROUPS: { id: string; label: string; icon: string }[] = [
   { id: 'werk', label: 'Medewerkers', icon: '👥' },
   { id: 'innovaties', label: 'Innovaties', icon: '💡' },
   { id: 'loopbaan', label: 'Loopbaan', icon: '📈' },
-  { id: 'luma', label: 'LUMA', icon: '📊' },
+  { id: 'luma', label: 'LAMA', icon: '🦙' },
   { id: 'jubilea', label: 'Jubilea', icon: '🏅' },
   { id: 'instellingen', label: '', icon: '⚙️' },
 ];
@@ -103,6 +105,8 @@ export function App() {
   });
 
   const promoReady = canPromote(s, rates.mods, rates.basePps);
+  // Functies die je in het Functiehuis kunt aanstellen (na een reorganisatie)
+  const skillsReady = SKILLS.filter((n) => skillState(s, n.id, rates.mods) === 'available' && s.sv >= n.cost).length;
   const bestIsUpg = uiBest(s, rates)?.kind === 'upg';
   const goWerk = (group: string) => {
     const leaves = visible.filter((t) => t.group === group);
@@ -118,7 +122,7 @@ export function App() {
     ...(visible.some((t) => t.group === 'innovaties')
       ? [{ id: 'innovaties', icon: '💡', label: 'Innovaties', on: mview === 'werk' && current.group === 'innovaties', badge: bestIsUpg ? <span className="badge count star">⭐</span> : upgCount > 0 ? <span className="badge count">{upgCount}</span> : null, click: () => goWerk('innovaties') }]
       : []),
-    { id: 'loopbaan', icon: '📈', label: 'Loopbaan', on: mview === 'werk' && current.group === 'loopbaan', badge: promoReady ? <span className="badge count promo">!</span> : null, click: () => goWerk('loopbaan') },
+    { id: 'loopbaan', icon: '📈', label: 'Loopbaan', on: mview === 'werk' && current.group === 'loopbaan', badge: promoReady ? <span className="badge count promo">!</span> : skillsReady > 0 ? <span className="badge count">{skillsReady}</span> : null, click: () => goWerk('loopbaan') },
     { id: 'meer', icon: '⋯', label: 'Meer', on: mview === 'werk' && ['luma', 'jubilea', 'instellingen'].includes(current.group), badge: newJub > 0 ? <span className="badge count jub">{newJub}</span> : null, click: () => goWerk(visible.some((t) => t.group === 'luma') ? 'luma' : visible.some((t) => t.group === 'jubilea') ? 'jubilea' : 'instellingen') },
   ];
 
@@ -151,6 +155,8 @@ export function App() {
                     <span className="badge count" title="Innovaties die je nu kunt betalen">{upgCount}</span>
                   ) : g.id === 'loopbaan' && canPromote(s, rates.mods, rates.basePps) ? (
                     <span className="badge count promo" title="Je voldoet aan de functie-eisen">!</span>
+                  ) : g.id === 'loopbaan' && skillsReady > 0 ? (
+                    <span className="badge count" title="Functies die je in het Functiehuis kunt aanstellen">{skillsReady}</span>
                   ) : (
                     leaves.some((t) => !seen.has(t.id)) && <span className="new-dot" title="Nieuw" />
                   )}
@@ -163,7 +169,11 @@ export function App() {
               {siblings.map((t) => (
                 <button key={t.id} className={t.id === current.id ? 'on' : ''} onClick={() => setTab(t.id)}>
                   {t.icon} {t.label}
-                  {!seen.has(t.id) && <span className="new-dot" title="Nieuw" />}
+                  {t.id === 'functiehuis' && skillsReady > 0 ? (
+                    <span className="badge count" title="Functies die je kunt aanstellen">{skillsReady}</span>
+                  ) : (
+                    !seen.has(t.id) && <span className="new-dot" title="Nieuw" />
+                  )}
                 </button>
               ))}
             </nav>

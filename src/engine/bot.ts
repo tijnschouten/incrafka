@@ -29,7 +29,6 @@ export interface BotOptions {
   maxRank?: number; // niet verder doorgroeien dan deze functie
 }
 
-const PREF = new Set(['b3a', 'u3a', 'i3b', 'd3b']);
 
 export function createBot(opts: BotOptions = {}) {
   const CLICKS = opts.clicks ?? 4;
@@ -74,7 +73,7 @@ export function createBot(opts: BotOptions = {}) {
       if (u.id === FINALE_ID) continue;
       // Innovaties die paraafjes kosten weegt het advies af tegen aannemen; de rest (tools, archief) meteen.
       const uc = upgradeCost(u, m);
-      if (uc.paraaf && ADVISED.has(u.kind)) continue;
+      if (uc.paraaf && ADVISED.has(u.kind) && !u.effects.some((e) => e.t === 'rankCost')) continue; // (lagere functie-eisen: altijd meteen)
       if (upgradeAvailable(s, u) && !upgradeBlocked(s, u) && canAfford(s, uc) && buyUpgrade(s, u.id, m)) counts.upg++;
     }
     const fin = UPGRADES.find((u) => u.id === FINALE_ID)!;
@@ -140,7 +139,7 @@ export function createBot(opts: BotOptions = {}) {
     }
     for (let k = 0; k < 30; k++) {
       const mm = computeMods(s);
-      const avail = SKILLS.filter((n) => skillState(s, n.id, mm) === 'available' && n.cost <= s.sv && (!n.excludes || PREF.has(n.id))).sort((a, b) => a.cost - b.cost);
+      const avail = SKILLS.filter((n) => skillState(s, n.id, mm) === 'available' && n.cost <= s.sv).sort((a, b) => a.cost - b.cost);
       if (!avail.length || !buySkill(s, avail[0].id)) break;
     }
     if (s.phase >= 5 && s.kabinetten === 0 && kabinetGain(s) > 0 && s.resRun.archief > 1e6) {

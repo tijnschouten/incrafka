@@ -1,6 +1,7 @@
 import { initialState, SAVE_VERSION } from './state';
 import type { GameState } from './types';
 import { GEN_RANK } from '../data/hierarchy';
+import { OLD_SKILL_COST, SKILLTREE_VERSION } from '../data/skilltree';
 
 export const SAVE_KEY = 'incrafka:save:v1';
 
@@ -28,6 +29,15 @@ export function hydrate(raw: unknown): GameState {
   for (const k of ['gens', 'tenderDone', 'tenderLeft', 'compliance', 'upgrades', 'skills', 'meta', 'achievements', 'challengeDone'] as const) {
     (s as unknown as Record<string, unknown>)[k] = { ...(r[k] ?? {}) };
   }
+  // Nieuw Functiehuis: wie functies uit het oude had, krijgt alle punten terug om opnieuw te verdelen.
+  if ((r.skillTreeV ?? 1) < SKILLTREE_VERSION) {
+    let refund = 0;
+    for (const id in s.skills) refund += OLD_SKILL_COST[id] ?? 0;
+    s.sv += refund;
+    s.skills = {};
+    if (refund > 0) s.notices = [{ id: s.noticeSeq + 1, text: `Het Functiehuis is verbouwd. Je ${refund} schaalverhogingen staan klaar om opnieuw te verdelen.`, kind: 'info', at: Date.now() }];
+  }
+  s.skillTreeV = SKILLTREE_VERSION;
   // Oudere saves (van vóór de hiërarchie): geef je de functie die past bij wie je al in dienst hebt.
   if (typeof r.rank !== 'number') {
     let rank = 0;

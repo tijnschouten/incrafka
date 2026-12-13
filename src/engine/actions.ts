@@ -343,7 +343,7 @@ function resolveEventInner(s: GameState, id: string, rates: Rates, auto: boolean
   }
   if (ev?.good) {
     s.stats.eventsClicked += 1;
-    if (auto) notify(s, `Stemband: "${ev.title}" automatisch afgehandeld.`, 'event');
+    if (auto) notify(s, `Stemvork: "${ev.title}" automatisch afgehandeld.`, 'event');
   }
 }
 
@@ -397,6 +397,16 @@ export function resetRun(s: GameState, m?: Mods) {
   s.inbox = newInbox();
   const mods = m ?? computeMods(s);
   if (mods.startBoost) applyStartBoost(s);
+  applySkillStart(s, mods);
+}
+
+/** Functiehuis: begin de ronde met medewerkers en innovaties. */
+export function applySkillStart(s: GameState, m: Mods) {
+  for (const id in m.startGens) {
+    s.gens[id] = Math.max(s.gens[id] ?? 0, m.startGens[id]);
+    if (GEN_BY_ID[id]?.tender) s.tenderDone[id] = true;
+  }
+  for (const id of m.keepUpgrades) if (UPGRADE_BY_ID[id]) s.upgrades[id] = true;
 }
 
 /** Doorstartregeling: voorsprong aan het begin van een run (ook na de formatie). */
@@ -421,11 +431,10 @@ export function reorganize(s: GameState): number {
   return n;
 }
 
-export function skillState(s: GameState, id: string, m: Mods): 'owned' | 'available' | 'locked' | 'excluded' | 'hidden' {
+export function skillState(s: GameState, id: string, m: Mods): 'owned' | 'available' | 'locked' | 'hidden' {
   const n = SKILL_BY_ID[id];
   if (!m.branches.has(n.branch)) return 'hidden';
   if (s.skills[id]) return 'owned';
-  if (n.excludes?.some((x) => s.skills[x])) return 'excluded';
   const reqOk = n.requires.every((r) => r.split('|').some((x) => s.skills[x]));
   return reqOk ? 'available' : 'locked';
 }

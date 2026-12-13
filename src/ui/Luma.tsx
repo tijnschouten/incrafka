@@ -47,11 +47,11 @@ export function Luma() {
   const totalTop = top.reduce((a, x) => a + x.p, 0) || 1;
 
   return (
-    <Panel title="LUMA-dashboard" sub="Datagedreven inzicht in onze maatschappelijke meerwaarde. Ververst live.">
+    <Panel title="LAMA-dashboard" sub="Datagedreven inzicht in onze maatschappelijke meerwaarde. Ververst live.">
       <div className="kpis">
         <Kpi label="Doelmatigheidsscore" value={fmt(score, n)} sub="Ruim boven de norm (de norm is in ontwikkeling)" />
         <Kpi label="Paraafjes/s" value={fmt(rates.pps.paraaf, n, true)} sub={`${rates.lumaMult > 1 ? `Dashboard-bonus ×${rates.lumaMult.toFixed(2)}` : 'Dashboard-bonus nog niet actief'}`} />
-        <Kpi label="Dashboards" value={fmt(upg * Math.max(1, rates.mods.luma), n)} sub="1 per upgrade × LUMA-niveau" />
+        <Kpi label="Dashboards" value={fmt(upg * Math.max(1, rates.mods.luma), n)} sub="1 per upgrade × LAMA-niveau" />
         <Kpi label="Tijd ingeklokt" value={fmtTime(s.stats.playTime)} sub={`Deze run: ${fmtTime(s.stats.runTime)}`} />
       </div>
       <h3>Paraafjes per seconde (logaritmisch, want anders past het niet)</h3>
@@ -75,7 +75,7 @@ export function Luma() {
           <table className="mults">
             <tbody>
               <tr><td>Algemeen</td><td>×{fmt(rates.mods.all, n, true)}</td></tr>
-              <tr><td>LUMA-dashboards</td><td>×{rates.lumaMult.toFixed(2)}</td></tr>
+              <tr><td>LAMA-dashboards</td><td>×{rates.lumaMult.toFixed(2)}</td></tr>
               <tr><td>Overleg-bonus (op paraafjes)</td><td>×{fmt(rates.resMults.overleg, n, true)}</td></tr>
               <tr><td>Kamerbrief-bonus</td><td>×{fmt(rates.resMults.kamerbrief, n, true)}</td></tr>
               <tr><td>Archief-bonus</td><td>×{fmt(rates.resMults.archief, n, true)}</td></tr>
@@ -93,7 +93,7 @@ export function Luma() {
             <tr key={r}><td>{RES_META[r].icon} {RES_META[r].name}</td><td><Amount res={r} value={s.resLife[r]} s={s} /></td></tr>
           ))}
           <tr><td>Stempels gezet</td><td>{fmt(s.stats.clicks, n)}</td></tr>
-          <tr><td>Stempels door Kantlijn-AI</td><td>{fmt(s.stats.kantlijnStamps, n)}</td></tr>
+          <tr><td>Stempels door Kanttekening-AI</td><td>{fmt(s.stats.kantlijnStamps, n)}</td></tr>
           <tr><td>Formulieren afgehandeld</td><td>{fmt(s.stats.forms, n)}</td></tr>
           <tr><td>Vacatures vervuld + aanbestedingen gegund</td><td>{fmt(s.stats.tendersDone, n)}</td></tr>
           <tr><td>Gebeurtenissen opgepakt</td><td>{fmt(s.stats.eventsClicked, n)}</td></tr>

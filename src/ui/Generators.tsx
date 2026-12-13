@@ -2,16 +2,16 @@ import { useState } from 'react';
 import { GENERATORS, GEN_BY_ID } from '../data/generators';
 import { BOSS, CHILDREN, GEN_RANK, IN_LINE, RANKS, phaseOpenedBy } from '../data/hierarchy';
 import { PHASES } from '../data/phases';
-import { buyAmountFor, canStillHire } from '../engine/actions';
+import { buyAmountFor, canStillHire, upgradeAvailable } from '../engine/actions';
 import {
-  bossRoom, bossSpan, computeRates, costRes, delegatedTo, directReports, genCost, genVisible, hireBlock, milestoneCount, nextMilestone, promotionCost, promotionPps, canPromote, tenderTime, yourSpan,
+  bossRoom, bossSpan, canAfford, computeRates, costRes, delegatedTo, directReports, genCost, genVisible, hireBlock, milestoneCount, nextMilestone, promotionCost, promotionPps, canPromote, reorgAdvice, reorgGain, tenderTime, upgradeCost, yourSpan,
   type Mods, type Rates,
 } from '../engine/formulas';
 import { fmt, fmtTime } from '../engine/format';
 import type { GameState, GeneratorDef } from '../engine/types';
 import { actions } from '../store';
 import { UpgradeHint } from './Upgrades';
-import { UPGRADE_BY_ID } from '../data/upgrades';
+import { UPGRADES, UPGRADE_BY_ID } from '../data/upgrades';
 import { uiBest } from '../engine/advice';
 import { Amount, Bar, CostView, Panel, RES_META, useS } from './common';
 
@@ -182,7 +182,7 @@ export function Generators({ go }: { go?: (tab: string) => void } = {}) {
 
   return (
     <Panel title="Medewerkers">
-      <RoleStrip onCareer={() => go?.('doorgroeien')} onTree={() => go?.('innovaties')} />
+      <RoleStrip onCareer={() => go?.('doorgroeien')} onTree={() => go?.('innovaties')} onReorg={() => go?.('reorg')} />
       <UpgradeHint onOpen={() => go?.('innovaties')} onTools={() => go?.('tools')} />
       <Organogram />
       <BestPick go={go} />
@@ -245,8 +245,36 @@ function BestPick({ go }: { go?: (tab: string) => void }) {
         </button>
       </div>
     );
+  // Innovaties die doorgroeien zelf makkelijker maken (geen extra productie, wel lagere functie-eisen)
+  const career = RANKS[s.rank + 1] && UPGRADES.find((u) => u.effects.some((e) => e.t === 'rankCost') && upgradeAvailable(s, u) && canAfford(s, upgradeCost(u, rates.mods)));
+  if (career)
+    return (
+      <div className="best-pick upg">
+        <span>
+          ⭐ <b>Beste keuze nu</b>: innovatie <b>{career.name}</b> <span className="bp-gain">{career.desc}</span>
+        </span>
+        <button className="link" onClick={() => go?.('innovaties')}>
+          naar de Innovatieboom →
+        </button>
+      </div>
+    );
   const explain = 'Vergelijkt personeel én innovaties: wat verdient zich het snelst terug, inclusief de tijd die je nog moet sparen. Overleg en Kamerbrieven tellen mee via de bonus die ze na een minuut op je paraafjes geven.';
-  if (!pick) return <p className="best-explain" title={explain}>⭐ <b>Beste keuze</b>: niets dat zich nu snel terugverdient. Kijk of je kunt doorgroeien.</p>;
+  if (!pick) {
+    const adv = reorgAdvice(s, rates);
+    if (adv.gain > 0)
+      return (
+        <div className="best-pick reorg">
+          <span>
+            ⭐ <b>Beste keuze nu: reorganiseren.</b> Hier valt weinig meer te winnen. Een reorganisatie geeft je <b>+{adv.gain} schaalverhogingen</b>: {fmtPct(adv.pct)} productie, blijvend, plus punten
+            voor het Functiehuis. Je begint opnieuw, maar gaat veel sneller.
+          </span>
+          <button className="link" onClick={() => go?.('reorg')}>
+            naar Reorganisatie →
+          </button>
+        </div>
+      );
+    return <p className="best-explain" title={explain}>⭐ <b>Beste keuze</b>: niets dat zich nu snel terugverdient. Spaar voor je volgende functie.</p>;
+  }
   const name = pick.kind === 'gen' ? GEN_BY_ID[pick.id].name : UPGRADE_BY_ID[pick.id].name;
   const pct = pick.gainPct >= 10 ? Math.round(pick.gainPct) : pick.gainPct.toFixed(1);
   return (
@@ -275,13 +303,16 @@ function fullAdvice(s: GameState, m: Mods): string {
 }
 
 /** Compact bovenaan Medewerkers: wie je bent en hoe vol je zit. Doorgroeien staat onder Loopbaan. */
-function RoleStrip({ onCareer, onTree }: { onCareer: () => void; onTree: () => void }) {
+function RoleStrip({ onCareer, onTree, onReorg }: { onCareer: () => void; onTree: () => void; onReorg: () => void }) {
   const { s, rates } = useS();
   const m = rates.mods;
   const direct = directReports(s, m);
   const span = yourSpan(s, m);
   const full = direct >= span;
   const ready = canPromote(s, m, rates.basePps);
+  const best = uiBest(s, rates);
+  const treeHelps = best?.kind === 'upg' || UPGRADES.some((u) => u.effects.some((e) => e.t === 'rankCost') && upgradeAvailable(s, u));
+  const reorg = reorgGain(s, m);
   return (
     <div className={`role-strip ${full ? 'full' : ''}`}>
       <div className="rs-main">
@@ -303,11 +334,25 @@ function RoleStrip({ onCareer, onTree }: { onCareer: () => void; onTree: () => v
       {full && <div className="career-hint">{fullAdvice(s, m)}</div>}
       {full && !ready && !canStillHire(s, m) && RANKS[s.rank + 1] && rates.basePps < (promotionPps(s, m) ?? 0) && (
         <div className="career-hint stuck">
-          💡 Je zit vol, maar je organisatie haalt de resultaten-eis voor je volgende functie nog niet. Maak je mensen productiever met
-          innovaties uit de{' '}
-          <button className="link" onClick={onTree}>
-            Innovatieboom →
-          </button>
+          {treeHelps ? (
+            <>
+              💡 Je zit vol, maar je organisatie haalt de resultaten-eis voor je volgende functie nog niet. Maak je mensen productiever met
+              innovaties uit de{' '}
+              <button className="link" onClick={onTree}>
+                Innovatieboom →
+              </button>
+            </>
+          ) : reorg > 0 ? (
+            <>
+              🔄 Je zit vol en geen innovatie brengt de resultaten-eis nog binnen bereik. Tijd voor een{' '}
+              <button className="link" onClick={onReorg}>
+                Reorganisatie →
+              </button>{' '}
+              Die levert +{reorg} schaalverhogingen op: blijvend meer productie, dus de volgende keer kom je hier veel sneller (en verder).
+            </>
+          ) : (
+            <>💡 Je zit vol en haalt de resultaten-eis nog niet. Spaar voor innovaties die later vrijkomen.</>
+          )}
         </div>
       )}
     </div>
@@ -504,3 +549,4 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
   );
 }
 
+const fmtPct = (p: number) => (p >= 100 ? `×${(1 + p / 100).toFixed(1).replace('.', ',')}` : `+${Math.round(p)}%`);

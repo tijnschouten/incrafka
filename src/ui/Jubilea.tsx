@@ -54,7 +54,7 @@ export function Settings() {
         <fieldset>
           <legend>Automatisering</legend>
           <label className={rates.mods.autobuyGens ? '' : 'muted'}>
-            <input type="checkbox" disabled={!rates.mods.autobuyGens} checked={s.settings.autobuyGens} onChange={(e) => actions.setting('autobuyGens', e.target.checked)} /> Vliegwiel
+            <input type="checkbox" disabled={!rates.mods.autobuyGens} checked={s.settings.autobuyGens} onChange={(e) => actions.setting('autobuyGens', e.target.checked)} /> Tandwiel
             werft zelf medewerkers (gratis, van een eigen budget) {rates.mods.autobuyGens ? '' : '(nog niet ontgrendeld)'}
           </label>
           <p className="hint">Innovaties en promoties gaan nooit automatisch: je paraafjes zijn van jou.</p>
@@ -105,7 +105,7 @@ export function Settings() {
       </div>
       <p className="colofon">
         Incrafka is een eindejaarsknipoog: een liefdevolle parodie. Alle gelijkenissen met bestaande loketten, overleggen en tools zijn
-        volstrekt bewust. Het Ministerie van Indieningen en Wachttijden bestaat niet (de aanvraag is in behandeling).
+        volstrekt bewust. Het Ministerie van Aanvragen en Wachttijden bestaat niet (de aanvraag is in behandeling).
       </p>
     </Panel>
   );

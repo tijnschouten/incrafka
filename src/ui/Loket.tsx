@@ -65,7 +65,7 @@ export function Loket() {
       >
         <div className="paper-title">{formName(s)}</div>
         <div className="paper-lines">
-          <div className="line">Betreft: <span className="fill">zie bijlage</span> · Kenmerk: <span className="fill">IenW/{s.form.serial}-{(s.form.serial * 7919) % 10000}</span></div>
+          <div className="line">Betreft: <span className="fill">zie bijlage</span> · Kenmerk: <span className="fill">AenW/{s.form.serial}-{(s.form.serial * 7919) % 10000}</span></div>
         </div>
         <div className="paraaf-boxes">
           {boxes.map((done, i) => (
@@ -110,7 +110,7 @@ export function Loket() {
       <FlowMeter />
       <div className="loket-stats">
 
-        <IncomeLine k="stempel" label={`${fmt(rates.clickValue, n, true)} per stempel`} extra={rates.mods.autoClick > 0 && <span title="Kantlijn-AI stempelt mee">🤖 {fmt(rates.mods.autoClick, n, true)}/s</span>} />
+        <IncomeLine k="stempel" label={`${fmt(rates.clickValue, n, true)} per stempel`} extra={rates.mods.autoClick > 0 && <span title="Kanttekening-AI stempelt mee">🤖 {fmt(rates.mods.autoClick, n, true)}/s</span>} />
       </div>
     </div>
   );

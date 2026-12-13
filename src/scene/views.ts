@@ -376,7 +376,7 @@ export function drawKantoor(c: Ctx) {
   // poster
   g.fillStyle = '#1d4f7c';
   g.fillRect(W - 250, 66, 36, 46);
-  label(g, W - 232, 82, 'IenW', { size: 9, color: '#fff', align: 'center' });
+  label(g, W - 232, 82, 'AenW', { size: 9, color: '#fff', align: 'center' });
   label(g, W - 232, 98, 'samen', { size: 7, color: '#f0cf6a', align: 'center', bold: false });
   label(g, W - 232, 106, 'wachten', { size: 7, color: '#f0cf6a', align: 'center', bold: false });
 
@@ -465,7 +465,7 @@ export function drawKantoor(c: Ctx) {
     g.restore();
   }
   label(g, meX, H - 8, 'jij', { size: 10, align: 'center', color: '#3b2f1e' });
-  // Kantlijn-AI
+  // Kanttekening-AI
   if (r.mods.autoClick > 0) {
     const rx = meX - 46;
     const ry = meY + 2 + Math.sin(w.t * 10) * 2;
@@ -484,7 +484,7 @@ export function drawKantoor(c: Ctx) {
     g.beginPath();
     g.arc(rx, ry - 15, 2, 0, Math.PI * 2);
     g.fill();
-    label(g, rx, ry + 16, 'Kantlijn-AI', { size: 8, align: 'center', color: '#3b2f1e', bold: false });
+    label(g, rx, ry + 16, 'Kanttekening-AI', { size: 8, align: 'center', color: '#3b2f1e', bold: false });
   }
 
   const pg = pileGeom(W, H);
@@ -623,7 +623,7 @@ export function drawVergaderzaal(c: Ctx) {
     g.beginPath();
     g.arc(tx + 10, ty - 18, 3, 0, Math.PI * 2);
     g.fill();
-    label(g, tx + 16, ty - 18, 'NotaBene REC', { size: 8, color: '#fff', bg: '#2b3240' });
+    label(g, tx + 16, ty - 18, 'NotaBeter REC', { size: 8, color: '#fff', bg: '#2b3240' });
     // notulen vliegen naar de notulenstapel
     w.envAcc += Math.min(6, 0.5 + Math.log10(1 + r.pps.notulen)) * c.dt;
     while (w.envAcc >= 1) {
@@ -809,7 +809,7 @@ export function drawGebouw(c: Ctx) {
     g.arc(0, 0, 4, 0, Math.PI * 2);
     g.fill();
     g.restore();
-    label(g, vx, vy + 26, 'Vliegwiel', { size: 8, align: 'center', bold: false });
+    label(g, vx, vy + 26, 'Tandwiel', { size: 8, align: 'center', bold: false });
   }
   if (s.upgrades.t_stemband_0) {
     const ax = bx + 30;
@@ -826,7 +826,7 @@ export function drawGebouw(c: Ctx) {
       g.arc(ax, top - 34, 6 + ph * 26, -Math.PI * 0.8, -Math.PI * 0.2);
       g.stroke();
     }
-    label(g, ax + 4, top - 44, 'Stemband', { size: 8, bold: false });
+    label(g, ax + 4, top - 44, 'Stemvork', { size: 8, bold: false });
   }
   if (s.upgrades.t_luma_0) {
     const lx = bx + bw / 2 + 12;
@@ -838,7 +838,7 @@ export function drawGebouw(c: Ctx) {
       g.fillStyle = '#7fd0a0';
       g.fillRect(lx + 6 + i * 10, ly + 40 - h, 7, h);
     }
-    label(g, lx + 35, ly + 52, 'LUMA', { size: 9, align: 'center' });
+    label(g, lx + 35, ly + 52, 'LAMA', { size: 9, align: 'center' });
   }
   if (dep === 0) {
     g.strokeStyle = '#46505e';

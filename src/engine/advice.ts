@@ -5,7 +5,7 @@
  * - medewerkers die paraafjes maken: direct, inclusief het team dat een nieuwe leidinggevende zelf werft;
  * - medewerkers die overleg/Kamerbrieven maken: die versterken paraafjes via de grondstof-bonus. We rekenen
  *   uit hoeveel hoger je paraafjes/s ligt als ze een minuut (HORIZON) hebben doorgewerkt; voor overleg
- *   tellen ook de notulen mee die NotaBene ervan maakt;
+ *   tellen ook de notulen mee die NotaBeter ervan maakt;
  * - post: wat binnenkomt × wat jij (PLAYER_MAIL) en je secretariaat afhandelen × de waarde per stuk;
  * - innovaties: we voeren ze proefsgewijs door en kijken wat er met je paraafjes/s gebeurt, stempels
  *   meegerekend naar jouw stempeltempo.
@@ -21,6 +21,8 @@ import { bossSpan, computeMods, computeRates, costRes, delegatedTo, genCost, gen
 import type { GameState, ResId } from './types';
 
 export const HORIZON = 60;
+/** Opties die minder dan dit deel van je inkomen toevoegen, laten we weg. */
+export const MIN_GAIN = 0.003;
 /** Innovaties in de boom (en de tools/autonomie) die het advies meeweegt. */
 const ADVICE_KINDS = new Set(['innovatie', 'klik', 'post', 'tool', 'autonomie']);
 
@@ -73,6 +75,8 @@ export function evaluateOptions(s: GameState, rates: Rates, opts: { clicks?: num
   // total: alles wat de keuze kost (incl. collega's om nieuwe ruimte te vullen); price: wat je nu betaalt
   const push = (kind: Option['kind'], id: string, total: number, dpps: number, price = total) => {
     if (!(dpps > 0) || !(total > 0)) return;
+    // Verwaarloosbaar (bv. nog meer overleg als de overleg-bonus verzadigd is): niet aanraden.
+    if (dpps < base * MIN_GAIN) return;
     const wait = Math.max(0, price - s.res.paraaf) / Math.max(1e-9, base);
     if (wait > 0 && !opts.includeUnaffordable) return;
     out.push({ kind, id, cost: price, dpps, gainPct: (dpps / Math.max(1e-9, base)) * 100, wait, score: wait + total / dpps });

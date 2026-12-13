@@ -108,14 +108,14 @@ export function Intro() {
     <div className="modal-bg">
       <div className="modal letter">
         <div className="letter-head">
-          <div className="seal small"><span>IenW</span></div>
+          <div className="seal small"><span>AenW</span></div>
           <div>
-            <b>Ministerie van Indieningen en Wachttijden</b>
+            <b>Ministerie van Aanvragen en Wachttijden</b>
             <div className="hint">Directie Personeel, Organisatie en Nog Meer Organisatie</div>
           </div>
         </div>
         <p className="letter-meta">
-          Kenmerk: IenW/2026/AANST-0001 · Betreft: uw aanstelling · Bijlage(n): 47
+          Kenmerk: AenW/2026/AANST-0001 · Betreft: uw aanstelling · Bijlage(n): 47
         </p>
         <p>Geachte heer/mevrouw B. Ureaucraat,</p>
         <p>

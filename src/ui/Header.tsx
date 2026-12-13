@@ -1,5 +1,6 @@
 import { actions, useGame } from '../store';
-import { canPromote, promotionPps } from '../engine/formulas';
+import { canPromote, productionBreakdown, promotionPps } from '../engine/formulas';
+import { useState } from 'react';
 import { RANKS } from '../data/hierarchy';
 import { PHASES } from '../data/phases';
 import { fmt, fmtArea, fmtAreaShort, fmtShort } from '../engine/format';
@@ -17,10 +18,10 @@ export function Header() {
     <header className="top">
       <div className="brand">
         <div className="seal" aria-hidden>
-          <span>IenW</span>
+          <span>AenW</span>
         </div>
         <div>
-          <div className="ministry">Ministerie van Indieningen en Wachttijden</div>
+          <div className="ministry">Ministerie van Aanvragen en Wachttijden</div>
           <div className="whoami">
             B. Ureaucraat · {RANKS[s.rank].name}
             {s.reorgs > 0 && <> · {s.reorgs}× gereorganiseerd</>}
@@ -78,6 +79,7 @@ function ProductionMeter() {
   const { s, rates } = useS();
   const n = s.settings.notation;
   const history = useGame((x) => x.history);
+  const [open, setOpen] = useState(false);
   // zelfde getal als de functie-eis: wat je organisatie maakt (zonder je eigen stempels)
   const pps = rates.pps.paraaf;
   // trend: t.o.v. ongeveer een minuut geleden
@@ -88,8 +90,17 @@ function ProductionMeter() {
   const boosted = rates.pps.paraaf > rates.basePps * 1.05;
   if (s.resLife.paraaf < 20) return null;
   return (
-    <div className={`prod ${ok ? 'ok' : ''}`} title="Productie van je organisatie in paraafjes per seconde. Hier stuur je op: innovaties en een goed gevulde organisatie maken dit getal groter. Voor de functie-eis telt je vaste productie, zonder tijdelijke boosts.">
-      <span className="prod-label">📈 Productie</span>
+    <div
+      className={`prod ${ok ? 'ok' : ''}`}
+      role="button"
+      tabIndex={0}
+      aria-expanded={open}
+      onClick={() => setOpen((o) => !o)}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setOpen((o) => !o)}
+      title="Klik: waar komt je productie vandaan?"
+    >
+      {open && <ProdBreakdown onClose={() => setOpen(false)} />}
+      <span className="prod-label">📈 Productie <span className="prod-more">▾</span></span>
       <span className="prod-val">
         {fmtShort(pps, n, true)}<small>/s</small>
         {trend !== null && Math.abs(trend) >= 1 && (
@@ -105,6 +116,59 @@ function ProductionMeter() {
             : boosted ? `boost telt niet: vast ${fmtShort(rates.basePps, n)} / ${fmtShort(need, n)}/s` : `doel promotie: ${fmtShort(need, n)}/s`}
         </span>
       )}
+    </div>
+  );
+}
+
+const FACTOR_LABEL = {
+  overleg: { name: 'Overleg-bonus', icon: '💬', what: 'overleg' },
+  kamerbrief: { name: 'Kamerbrief-bonus', icon: '📜', what: 'Kamerbrieven' },
+  archief: { name: 'Archief-bonus', icon: '🗄️', what: 'archief' },
+  notulen: { name: 'Notulen-bonus', icon: '📝', what: 'notulen' },
+} as const;
+
+/** Uitsplitsing: medewerkers × de bonussen van je verzamelde grondstoffen = je productie. */
+function ProdBreakdown({ onClose }: { onClose: () => void }) {
+  const { s, rates } = useS();
+  const n = s.settings.notation;
+  const { staff, factors } = productionBreakdown(s, rates);
+  const mx = (x: number) => `×${x < 100 ? x.toFixed(1).replace('.', ',') : fmtShort(x, n)}`;
+  const onParaaf = factors.filter((f) => f.on === 'paraaf');
+  const notulen = factors.find((f) => f.on === 'overleg');
+  return (
+    <div className="prod-break" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Waar komt je productie vandaan?">
+      <div className="pb-head">
+        <b>Waar komt je productie vandaan?</b>
+        <button className="link" onClick={onClose} aria-label="Sluiten">✕</button>
+      </div>
+      <div className="pb-row">
+        <span>👥 Je medewerkers</span>
+        <b>{fmtShort(staff, n)}/s</b>
+      </div>
+      {onParaaf.map((f) => (
+        <div className="pb-row" key={f.res}>
+          <span>
+            {FACTOR_LABEL[f.res].icon} {FACTOR_LABEL[f.res].name}
+            <small>
+              {fmtShort(f.total, n)} {FACTOR_LABEL[f.res].what} verzameld · 10× zoveel → {mx(f.next)}
+            </small>
+          </span>
+          <b>{mx(f.x)}</b>
+        </div>
+      ))}
+      <div className="pb-row pb-total">
+        <span>= Productie</span>
+        <b>{fmtShort(rates.pps.paraaf, n)}/s</b>
+      </div>
+      {notulen && (
+        <p className="pb-note">
+          {FACTOR_LABEL.notulen.icon} Notulen ({fmtShort(notulen.total, n)} verzameld) maken je overleggen {mx(notulen.x)} zo productief. Meer overleg maakt de overleg-bonus groter.
+        </p>
+      )}
+      <p className="pb-note">
+        De bonussen hangen af van wat je <b>deze ronde in totaal</b> verzamelde, en elke ×10 meer voegt minder toe. Bij een reorganisatie beginnen ze weer bij ×1, en dan
+        groeien ze weer snel.
+      </p>
     </div>
   );
 }

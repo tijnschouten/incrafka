@@ -283,7 +283,7 @@ h3 { font-size: 15px; margin: 16px 0 8px; color: var(--ink-soft); }
 .ch-goal { font-size: 12px; color: var(--ink-soft); }
 .badge { background: var(--good); color: white; border-radius: 8px; padding: 1px 6px; font-size: 11px; }
 
-/* ── LUMA ─────────────────────────────────────────────────────────── */
+/* ── LAMA ─────────────────────────────────────────────────────────── */
 .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .kpi { background: linear-gradient(160deg, #183a5a, #1d4f7c); color: white; padding: 12px; border-radius: 8px; }
 .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.8; }
@@ -814,3 +814,36 @@ body.phase-5 .archive-progress h3 { color: #1d4f7c; }
   .top .dep .dep-bar { flex: 1; margin: 0; }
   .top .dep .dep-val { font-size: 10.5px; white-space: nowrap; }
 }
+.best-pick.reorg { background: #efe8f7; border-color: #b9a3d6; }
+
+.prod { position: relative; cursor: pointer; }
+.prod-more { font-size: 9px; opacity: 0.8; }
+.prod-break { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: 340px; max-width: 92vw; background: var(--paper, #fffdf6); color: var(--ink, #1d2a36); border: 1px solid var(--line, #d8d2c0); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); padding: 10px 12px; cursor: default; font-family: var(--sans); line-height: 1.35; }
+.pb-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 13px; }
+.pb-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 0; border-top: 1px dashed var(--line, #d8d2c0); font-size: 13px; }
+.pb-row small { display: block; font-size: 11px; color: var(--ink-soft, #5b6470); }
+.pb-row b { font-family: var(--mono); white-space: nowrap; }
+.pb-total { border-top: 2px solid var(--ink, #1d2a36); font-weight: 700; }
+.pb-note { font-size: 11.5px; color: var(--ink-soft, #5b6470); margin: 6px 0 0; }
+@media (max-width: 860px) { .prod-break { position: fixed; top: 60px; left: 4vw; width: 92vw; } }
+
+/* ── Functiehuis (v2) ─────────────────────────────────────────────── */
+.ft-root { max-width: 360px; margin: 8px auto; }
+.ft-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin: 8px 0 12px; }
+.ft-branch { border: 1px solid var(--line); border-top: 4px solid var(--ft); border-radius: 6px; padding: 8px; background: var(--paper-2, #f6f2e6); display: flex; flex-direction: column; gap: 6px; }
+.ft-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; color: var(--ft); }
+.ft-progress { margin-left: auto; font-size: 12px; color: var(--ink-soft); }
+.ft-tagline { width: 100%; font-size: 11.5px; color: var(--ink-soft); }
+.ft-owned { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.ft-owned summary { cursor: pointer; color: var(--ft); }
+.ft-owned details span { display: block; color: var(--ink-soft); padding: 2px 0 4px 14px; }
+.ft-card { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--ft); border-radius: 4px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.ft-card.buyable { box-shadow: 0 0 0 2px var(--ft); }
+.ft-card.teaser { opacity: 0.6; background: transparent; }
+.ft-name { font-weight: 700; font-family: var(--serif); }
+.ft-desc { font-size: 13px; }
+.ft-flavor { font-size: 11.5px; font-style: italic; color: var(--ink-soft); }
+.ft-tag { font-size: 11.5px; color: #8a5a00; }
+.ft-buy { align-self: flex-start; }
+.ft-cost { font-size: 11.5px; color: var(--ink-soft); }
+.ft-more, .ft-done { font-size: 12px; color: var(--ink-soft); text-align: center; }

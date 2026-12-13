@@ -43,6 +43,11 @@ export interface Mods {
   caBonus: boolean;
   notulenRecursion: boolean;
   startBoost: boolean;
+  startGens: Record<string, number>;
+  keepUpgrades: string[];
+  perUpgrade: number;
+  perRank: number;
+  perReorg: number;
   skipFormatie: boolean;
   branches: Set<string>;
   tabLuma: boolean;
@@ -62,7 +67,7 @@ function baseMods(): Mods {
     depAdd: 0, noCut: false, noOutage: false, autoClick: 0, eventFreq: 1, eventPower: 1, eventAuto: false,
     notabene: 0.1, notabeneOn: false, luma: 0, resBoost: 1, milestone: 1.5, prestige: 1, autobuyGens: false,
     autobuyUpgrades: false, autoReorg: false, offlineHours: 1, formBonus: 1, autonomyBonus: false, caBonus: false,
-    notulenRecursion: false, startBoost: false, skipFormatie: false, branches: new Set(['root', 'beleid', 'uitvoering', 'iv', 'autonomie']), tabLuma: false,
+    notulenRecursion: false, startBoost: false, startGens: {}, keepUpgrades: [], perUpgrade: 0, perRank: 1, perReorg: 0, skipFormatie: false, branches: new Set(['root', 'beleid', 'uitvoering', 'iv', 'autonomie']), tabLuma: false,
     spanAdd: 0, spanMult: 1, spanYou: 0, rankCost: 1, inboxRate: 1, inboxValue: 1, inboxAuto: 0,
   };
 }
@@ -103,6 +108,11 @@ function apply(m: Mods, e: Effect) {
     case 'caBonus': m.caBonus = true; break;
     case 'notulenRecursion': m.notulenRecursion = true; break;
     case 'startBoost': m.startBoost = true; break;
+    case 'startGens': for (const id in e.gens) m.startGens[id] = Math.max(m.startGens[id] ?? 0, e.gens[id]); break;
+    case 'keepUpgrades': m.keepUpgrades.push(...e.ids); break;
+    case 'perUpgrade': m.perUpgrade += e.pct; break;
+    case 'perRank': m.perRank *= e.x; break;
+    case 'perReorg': m.perReorg += e.pct; break;
     case 'skipFormatie': m.skipFormatie = true; break;
     case 'unlockBranch': m.branches.add(e.branch); break;
     case 'tabLuma': m.tabLuma = true; break;
@@ -123,7 +133,7 @@ export function computeMods(s: GameState): Mods {
     const u = UPGRADE_BY_ID[id];
     if (u && !(s.compliance?.[id] > 0)) for (const e of u.effects) apply(m, e);
   }
-  // NotaBene-basis: zonder de tool geen notulen; de "notabene"-effecten van skills/uitdagingen
+  // NotaBeter-basis: zonder de tool geen notulen; de "notabene"-effecten van skills/uitdagingen
   // versterken de tool alleen als hij er is.
   const notabeneTool = !!s.upgrades.t_notabene_0 && !(s.compliance?.t_notabene_0 > 0);
   for (const id in s.skills) {
@@ -143,6 +153,10 @@ export function computeMods(s: GameState): Mods {
   const ach = Object.keys(s.achievements).length;
   m.all *= 1 + 0.02 * ach;
   m.all *= 1 + 0.05 * s.svTotal;
+  // Versterkers uit het Functiehuis die meegroeien met hoe je speelt
+  if (m.perUpgrade) m.all *= 1 + m.perUpgrade * Object.keys(s.upgrades).length;
+  if (m.perRank !== 1) m.all *= Math.pow(m.perRank, s.rank);
+  if (m.perReorg) m.all *= 1 + m.perReorg * s.reorgs;
   m.all *= Math.pow(5, s.bezwaren);
   if (m.caBonus) m.all *= 1 + s.caTotal;
   // Uitdaging-modificaties
@@ -187,6 +201,31 @@ export function resourceMultipliers(s: GameState, m: Mods) {
     kamerbrief: 1 + 0.3 * L(s.resRun.kamerbrief) ** 2 * rb,
     archief: 1 + 0.5 * L(s.resRun.archief * 100) ** 2 * rb,
   };
+}
+
+/** Waar komt je productie vandaan? Medewerkers × de bonussen van wat je deze ronde aan grondstoffen verzamelde. */
+export interface ProdFactor {
+  res: 'overleg' | 'kamerbrief' | 'archief' | 'notulen';
+  x: number; // huidige vermenigvuldiger
+  total: number; // deze ronde verzameld
+  next: number; // vermenigvuldiger als je 10× zoveel hebt verzameld
+  on: 'paraaf' | 'overleg';
+}
+export function productionBreakdown(s: GameState, r: Rates): { staff: number; factors: ProdFactor[] } {
+  const m = r.mods;
+  const rm = r.resMults;
+  const factors: ProdFactor[] = [];
+  const add = (res: ProdFactor['res'], on: ProdFactor['on'], show: boolean) => {
+    if (!show) return;
+    const next = resourceMultipliers({ ...s, resRun: { ...s.resRun, [res]: s.resRun[res] * 10 } } as GameState, m)[res];
+    factors.push({ res, x: rm[res], total: s.resRun[res], next, on });
+  };
+  add('overleg', 'paraaf', s.phase >= 2 || rm.overleg > 1);
+  add('kamerbrief', 'paraaf', s.phase >= 3 || rm.kamerbrief > 1);
+  add('archief', 'paraaf', s.phase >= 4 || rm.archief > 1);
+  add('notulen', 'overleg', m.notabeneOn);
+  const onParaaf = rm.overleg * rm.kamerbrief * rm.archief;
+  return { staff: r.pps.paraaf / onParaaf, factors };
 }
 
 export interface Rates {

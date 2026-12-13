@@ -5,11 +5,11 @@ import { UPGRADES, UPGRADE_BY_ID } from '../../data/upgrades';
 import {
   handleMail, promote, spawnMail, tickInbox, delegateHires, canBuyGen, buyGen, buySkill, buyUpgrade, upgradeAvailable, upgradeState, kabinetswissel, reorganize, respec, stamp, startTender,
 } from '../actions';
-import { computeMods, computeRates, delegatedTo, directReports, hireRoom, yourSpan, genCost, maxAffordable, milestoneCount, reorgGain, promotionPps, canPromote } from '../formulas';
+import { computeMods, computeRates, delegatedTo, directReports, hireRoom, yourSpan, genCost, maxAffordable, milestoneCount, reorgGain, promotionPps, canPromote, productionBreakdown } from '../formulas';
 import { fmt } from '../format';
 import { evaluateOptions } from '../advice';
 import { canStillHire } from '../actions';
-import { deserialize, exportSave, importSave, serialize } from '../save';
+import { deserialize, exportSave, hydrate, importSave, serialize } from '../save';
 import { initialState } from '../state';
 import { tick } from '../tick';
 
@@ -75,18 +75,46 @@ describe('spelverloop', () => {
   it('alle upgrade-ids zijn uniek', () => {
     expect(new Set(UPGRADES.map((u) => u.id)).size).toBe(UPGRADES.length);
   });
-  it('skill tree: vereisten en wederzijdse uitsluiting', () => {
+  it('Functiehuis: vereisten, en alles is uiteindelijk te halen', () => {
     const s = initialState();
     s.sv = 1000;
-    expect(buySkill(s, 'b1')).toBe(false);
+    expect(buySkill(s, 'b1')).toBe(false); // eerst het aanstellingsbesluit
     expect(buySkill(s, 'root')).toBe(true);
-    expect(buySkill(s, 'u1')).toBe(true);
-    expect(buySkill(s, 'u2')).toBe(true);
-    expect(buySkill(s, 'u3a')).toBe(true);
-    expect(buySkill(s, 'u3b')).toBe(false);
-    expect(buySkill(s, 'u4')).toBe(true);
+    expect(buySkill(s, 'u2')).toBe(false); // eerst u1
+    for (const id of ['u1', 'u2', 'u3', 'u4', 'b1', 'i1', 'a1']) expect(buySkill(s, id)).toBe(true);
     expect(buySkill(s, 'k1')).toBe(false); // tak nog niet ontgrendeld
     for (const n of SKILLS) for (const r of n.requires) for (const x of r.split('|')) expect(SKILLS.some((k) => k.id === x)).toBe(true);
+    expect(new Set(SKILLS.map((n) => n.id)).size).toBe(SKILLS.length);
+  });
+  it('Functiehuis: na een reorganisatie begin je met mensen en innovaties', () => {
+    const s = initialState();
+    s.skills = { root: true, u1: true, i1: true, i2: true, i3: true };
+    s.res.paraaf = s.resRun.paraaf = 1e12;
+    expect(reorganize(s)).toBeGreaterThan(0);
+    expect(s.gens.stagiair).toBe(8);
+    expect(s.gens.junior).toBe(3);
+    for (const id of ['x_inwerk', 'p_1', 'pa_1', 'i_koffie', 'i_flexplek']) expect(s.upgrades[id]).toBe(true);
+    const m = computeMods(s);
+    expect(directReports(s, m)).toBeLessThanOrEqual(yourSpan(s, m)); // past in je begeleidingsruimte
+  });
+  it('Functiehuis: meegroeiende versterkers', () => {
+    const s = initialState();
+    s.gens.stagiair = 10;
+    const base = computeRates(s).pps.paraaf;
+    s.skills = { u5: true };
+    s.rank = 4;
+    expect(computeRates(s).pps.paraaf / base).toBeCloseTo(Math.pow(1.1, 4), 3);
+    s.skills = { a4: true };
+    s.rank = 0;
+    s.reorgs = 5;
+    expect(computeRates(s).pps.paraaf / base).toBeCloseTo(1.25, 3);
+  });
+  it('oude save: functies uit het oude Functiehuis worden teruggegeven', () => {
+    const old = { ...initialState(), skills: { root: true, b1: true, u3a: true }, sv: 3, skillTreeV: undefined };
+    const s = hydrate(JSON.parse(JSON.stringify(old)));
+    expect(s.skills).toEqual({});
+    expect(s.sv).toBe(3 + 1 + 2 + 15);
+    expect(s.skillTreeV).toBe(2);
   });
 });
 
@@ -190,15 +218,15 @@ describe('bureaus en postvak', () => {
   });
   it('vendor lock-in: zelf hosten helpt niet', () => {
     const s = initialState();
-    s.skills.d3b = true;
+    s.skills.a3 = true; // Zelf Hosten
     expect(computeRates(s).cut).toBe(0);
     s.activeChallenge = 'c_vendorlock';
     expect(computeRates(s).cut).toBeCloseTo(0.6, 6);
   });
-  it('doorgroeien en innovaties gaan nooit automatisch, ook niet met Vliegwiel of Snel Bouwen', () => {
+  it('doorgroeien en innovaties gaan nooit automatisch, ook niet met Tandwiel of Snel Bouwen', () => {
     const s = initialState();
     s.upgrades.t_vliegwiel_2 = true;
-    s.skills.i3b = true;
+    s.skills.i5 = true; // Snel Bouwen
     s.settings.autobuyGens = true;
     s.gens.multiversum = 1; // ruim voldoende resultaten voor de functie-eisen
     s.res.paraaf = s.resRun.paraaf = 1e15;
@@ -206,13 +234,13 @@ describe('bureaus en postvak', () => {
     expect(s.rank).toBe(0);
     expect(s.upgrades.i_koffie).toBeUndefined();
   });
-  it('Vliegwiel werft zelf aan zonder jouw paraafjes te gebruiken', () => {
+  it('Tandwiel werft zelf aan zonder jouw paraafjes te gebruiken', () => {
     const s = initialState();
     s.upgrades.t_vliegwiel_2 = true;
     s.settings.autobuyGens = true;
     s.gens.junior = 1;
     s.gens.stagiair = 2;
-    s.gens.multiversum = 1; // productie, dus een Vliegwiel-budget
+    s.gens.multiversum = 1; // productie, dus een Tandwiel-budget
     s.res.paraaf = s.resRun.paraaf = 1e6;
     const before = s.res.paraaf;
     const people = () => (s.gens.junior ?? 0) + (s.gens.stagiair ?? 0);
@@ -259,6 +287,20 @@ describe('bureaus en postvak', () => {
     const m = computeMods(s);
     expect(directReports(s, m)).toBeGreaterThanOrEqual(yourSpan(s, m)); // je zit vol
     expect(canStillHire(s, m)).toBe(true);
+  });
+  it('uitsplitsing van de productie: medewerkers × bonussen = productie', () => {
+    const s = initialState();
+    s.phase = 2;
+    s.gens.stagiair = 10;
+    s.gens.werkgroep = 5;
+    s.resRun.overleg = 1e9;
+    const r = computeRates(s);
+    const b = productionBreakdown(s, r);
+    const prod = b.factors.filter((f) => f.on === 'paraaf').reduce((p, f) => p * f.x, b.staff);
+    expect(prod).toBeCloseTo(r.pps.paraaf);
+    const ovl = b.factors.find((f) => f.res === 'overleg')!;
+    expect(ovl.x).toBeGreaterThan(1);
+    expect(ovl.next).toBeGreaterThan(ovl.x);
   });
   it('een tijdelijke boost telt niet mee voor de functie-eis', () => {
     const s = initialState();

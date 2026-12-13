@@ -42,6 +42,7 @@ export function initialState(): GameState {
     autoBudget: 0,
     upgrades: {},
     skills: {},
+    skillTreeV: 2,
     meta: {},
     achievements: {},
     challengeDone: {},

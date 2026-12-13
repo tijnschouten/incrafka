@@ -1,127 +1,105 @@
-import { useState } from 'react';
-import { BRANCHES, SKILLS, SKILL_BY_ID, TREE_W } from '../data/skilltree';
+import { BRANCHES, SKILLS } from '../data/skilltree';
 import { skillState } from '../engine/actions';
+import type { GameState, SkillNode } from '../engine/types';
 import { actions } from '../store';
 import { ConfirmButton, Panel, useS } from './common';
+import type { Mods } from '../engine/formulas';
 
-const W = 124;
-const H = 60;
+const nl = (x: number) => x.toLocaleString('nl-NL');
 
-/** Breekt een naam af over maximaal twee regels. */
-function wrap(name: string, max = 18): string[] {
-  if (name.length <= max || (!name.includes(' ') && name.length <= max + 3)) return [name];
-  const words = name.split(' ');
-  let a = '';
-  let i = 0;
-  while (i < words.length && (a + ' ' + words[i]).trim().length <= max) a = (a + ' ' + words[i++]).trim();
-  let b = words.slice(i).join(' ');
-  if (b.length > max) b = `${b.slice(0, max - 1)}…`;
-  return a ? [a, b] : [name.slice(0, max - 1) + '…'];
+/** Een functie die je kunt kopen (of bijna): naam, effect, flavor en de knop. */
+function SkillCard({ n, s, m, next }: { n: SkillNode; s: GameState; m: Mods; next?: boolean }) {
+  const st = skillState(s, n.id, m);
+  const can = st === 'available' && s.sv >= n.cost;
+  const early = n.phase && s.maxPhase < n.phase;
+  return (
+    <div className={`ft-card ${st} ${can ? 'buyable' : ''} ${next ? 'teaser' : ''}`}>
+      <div className="ft-name">{n.name}</div>
+      <div className="ft-desc">{n.desc}</div>
+      {early && <div className="ft-tag">⏳ werkt vanaf fase {n.phase}</div>}
+      {n.flavor && !next && <div className="ft-flavor">{n.flavor}</div>}
+      {st === 'available' ? (
+        <button className="btn ft-buy" disabled={!can} onClick={() => actions.buySkill(n.id)}>
+          {can ? `Aanstellen · ${nl(n.cost)} SV` : `${nl(n.cost)} SV (nog ${nl(n.cost - s.sv)} nodig)`}
+        </button>
+      ) : (
+        <div className="ft-cost">🔒 {nl(n.cost)} SV · na de vorige functie</div>
+      )}
+    </div>
+  );
+}
+
+/** Eén tak: wat je al hebt (ingeklapt), de volgende stap, en een blik op de stap daarna. */
+function Branch({ id, s, m }: { id: string; s: GameState; m: Mods }) {
+  const b = BRANCHES.find((x) => x.id === id)!;
+  const nodes = SKILLS.filter((n) => n.branch === id);
+  const owned = nodes.filter((n) => s.skills[n.id]);
+  const rest = nodes.filter((n) => !s.skills[n.id]);
+  const [cur, after, ...later] = rest;
+  return (
+    <section className="ft-branch" style={{ ['--ft' as string]: b.color }}>
+      <header className="ft-head">
+        <b>{b.name}</b>
+        <span className="ft-progress">
+          {owned.length}/{nodes.length}
+        </span>
+        {b.tagline && <div className="ft-tagline">{b.tagline}</div>}
+      </header>
+      {owned.length > 0 && (
+        <ul className="ft-owned">
+          {owned.map((n) => (
+            <li key={n.id}>
+              <details>
+                <summary>✓ {n.name}</summary>
+                <span>{n.desc}</span>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+      {cur && <SkillCard n={cur} s={s} m={m} />}
+      {after && <SkillCard n={after} s={s} m={m} next />}
+      {later.length > 0 && <div className="ft-more">… nog {later.length} functie{later.length === 1 ? '' : 's'} verderop</div>}
+      {!cur && <div className="ft-done">🏅 Volledig uitgebouwd</div>}
+    </section>
+  );
 }
 
 export function SkillTree() {
   const { s, rates } = useS();
-  const [hover, setHover] = useState<string | null>(null);
   const m = rates.mods;
-  const nodes = SKILLS.filter((n) => skillState(s, n.id, m) !== 'hidden');
-  const color = (b: string) => BRANCHES.find((x) => x.id === b)?.color ?? '#555';
-  const maxY = Math.max(...nodes.map((n) => n.y)) + H + 20;
-  const info = hover ? SKILL_BY_ID[hover] : null;
+  const root = SKILLS.find((n) => n.id === 'root')!;
+  const branches = BRANCHES.filter((b) => b.id !== 'root' && m.branches.has(b.id));
   const ownedCount = Object.keys(s.skills).length;
+  const affordable = SKILLS.filter((n) => skillState(s, n.id, m) === 'available' && s.sv >= n.cost).length;
 
   return (
     <Panel
       title="Het Functiehuis"
       sub={
         <span>
-          Beschikbaar: <b>{s.sv.toLocaleString('nl-NL')}</b> schaalverhogingen · totaal verdiend {s.svTotal.toLocaleString('nl-NL')} (+{(s.svTotal * 5).toLocaleString('nl-NL')}% productie)
+          Beschikbaar: <b>{nl(s.sv)}</b> schaalverhogingen · totaal verdiend {nl(s.svTotal)} (+{nl(s.svTotal * 5)}% productie, blijvend)
         </span>
       }
     >
       <p className="hint">
-        Klik op een functie om door te groeien. Gestippelde paren sluiten elkaar uit: je kunt maar één kant op. Organogram uiteraard
-        onder voorbehoud.
+        Elke reorganisatie levert schaalverhogingen op. Daarmee stel je jezelf aan in het Functiehuis: de functies blijven, ook na de volgende reorganisatie.
+        Alles is uiteindelijk te halen; de keuze is welke tak je eerst uitbouwt. {affordable > 0 && <b>Je kunt nu {affordable} functie{affordable === 1 ? '' : 's'} aanstellen.</b>}
       </p>
-      <div className="tree-wrap">
-        <svg viewBox={`0 0 ${TREE_W} ${maxY}`} className="tree" role="img" aria-label="Organogram van het Functiehuis">
-          {nodes.flatMap((n) =>
-            n.requires.flatMap((r) =>
-              r.split('|').map((rid) => {
-                const p = SKILL_BY_ID[rid];
-                if (!p || !nodes.includes(p)) return null;
-                const active = !!s.skills[rid] && !!s.skills[n.id];
-                const midY = (p.y + H / 2 + n.y - H / 2) / 2;
-                return (
-                  <path
-                    key={`${rid}-${n.id}`}
-                    d={`M${p.x},${p.y + H / 2} V${midY} H${n.x} V${n.y - H / 2}`}
-                    className={`edge ${active ? 'active' : ''}`}
-                    style={{ stroke: active ? color(n.branch) : undefined }}
-                  />
-                );
-              }),
-            ),
-          )}
-          {nodes
-            .filter((n) => n.excludes && n.id < n.excludes[0])
-            .map((n) => {
-              const o = SKILL_BY_ID[n.excludes![0]];
-              return <line key={`x-${n.id}`} x1={n.x + W / 2} y1={n.y} x2={o.x - W / 2} y2={o.y} className="exclusive" />;
-            })}
-          {nodes.map((n) => {
-            const st = skillState(s, n.id, m);
-            const canBuy = st === 'available' && s.sv >= n.cost;
-            return (
-              <g
-                key={n.id}
-                transform={`translate(${n.x - W / 2},${n.y - H / 2})`}
-                className={`node ${st} ${canBuy ? 'buyable' : ''}`}
-                onMouseEnter={() => setHover(n.id)}
-                onMouseLeave={() => setHover(null)}
-                onClick={() => canBuy && actions.buySkill(n.id)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => e.key === 'Enter' && canBuy && actions.buySkill(n.id)}
-              >
-                <rect width={W} height={H} rx={4} style={{ stroke: color(n.branch) }} />
-                <rect width={6} height={H} style={{ fill: color(n.branch) }} />
-                <text x={W / 2 + 3} y={wrap(n.name).length > 1 ? 18 : 25} className="node-name">
-                  {wrap(n.name).map((line, i) => (
-                    <tspan key={i} x={W / 2 + 3} dy={i === 0 ? 0 : 14}>
-                      {line}
-                    </tspan>
-                  ))}
-                </text>
-                <text x={W / 2 + 3} y={51} className="node-cost">
-                  {st === 'owned' ? '✓ aangesteld' : st === 'excluded' ? '✗ andere keuze gemaakt' : `${n.cost} SV`}
-                </text>
-              </g>
-            );
-          })}
-          {BRANCHES.filter((b) => b.id !== 'root' && nodes.some((n) => n.branch === b.id)).map((b) => {
-            const first = nodes.find((n) => n.branch === b.id)!;
-            return (
-              <text key={b.id} x={first.x} y={first.y - H / 2 - 8} className="branch-label" style={{ fill: b.color }}>
-                {b.name}
-              </text>
-            );
-          })}
-        </svg>
-        <div className="tree-info">
-          {info ? (
-            <>
-              <b>{info.name}</b>
-              <div>{info.desc}</div>
-              <div className="node-cost-line">Kosten: {info.cost} schaalverhogingen</div>
-              {info.excludes && <div className="warn">Sluit uit: {info.excludes.map((x) => SKILL_BY_ID[x].name).join(', ')}</div>}
-            </>
-          ) : (
-            <span className="hint">Beweeg over een functie voor de functiebeschrijving.</span>
-          )}
+      {!s.skills.root ? (
+        <div className="ft-root">
+          <SkillCard n={root} s={s} m={m} />
+          <p className="hint">Eerst het aanstellingsbesluit, dan gaan de vier takken open.</p>
         </div>
-      </div>
+      ) : (
+        <div className="ft-grid">
+          {branches.map((b) => (
+            <Branch key={b.id} id={b.id} s={s} m={m} />
+          ))}
+        </div>
+      )}
       <div className="row">
-        <ConfirmButton className="btn" disabled={ownedCount === 0} onConfirm={actions.respec} confirmText="Ja, herbeoordelen (de run begint opnieuw)">
+        <ConfirmButton className="btn" disabled={ownedCount === 0} onConfirm={actions.respec} confirmText="Ja, herbeoordelen (de ronde begint opnieuw)">
           Herbeoordeling aanvragen (alle punten terug)
         </ConfirmButton>
       </div>

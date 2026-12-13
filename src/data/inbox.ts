@@ -42,7 +42,7 @@ export const SUBJECTS: { tag: string; text: string }[][] = [
     { tag: 'TER INFO', text: 'Uitnodiging borrel (vorige week, maar toch leuk om te weten)' },
     { tag: 'CC', text: 'Ter kennisname: kennisgeving van kennisname' },
     { tag: 'TER INFO', text: 'Afwezigheidsmelding: ik ben tot nader order afwezig' },
-    { tag: 'CC', text: 'Notulen van een overleg waar je niet bij was (wel genotuleerd door NotaBene)' },
+    { tag: 'CC', text: 'Notulen van een overleg waar je niet bij was (wel genotuleerd door NotaBeter)' },
   ],
 ];
 
@@ -81,7 +81,7 @@ export const POST_UPGRADES: UpgradeDef[] = [
 
   { id: 'pa_1', kind: 'post', line: 'postauto', branch: 'post', requires: ['p_1'], name: 'Secretariaat', desc: 'Handelt elke 4 seconden een stuk af (zonder combo).', flavor: 'Weet alles, regelt alles, en weet waar de sleutel van kast 4 ligt.', cost: { paraaf: 5_000 }, effects: [{ t: 'inboxAuto', perSec: 0.25 }] },
   { id: 'pa_2', kind: 'post', line: 'postauto', branch: 'post', requires: ['pa_1', 'p_2'], name: 'Standaardbrieven', desc: 'Het secretariaat werkt 3× zo snel. Post levert 50% meer op.', flavor: '"Geachte heer/mevrouw, hartelijk dank voor uw [ONDERWERP]."', cost: { paraaf: 500_000 }, effects: [{ t: 'inboxAuto', perSec: 0.5 }, { t: 'inboxValue', x: 1.5 }] },
-  { id: 'pa_3', kind: 'post', line: 'postauto', branch: 'post', requires: ['pa_2', 't_kantlijn_0'], name: 'Kantlijn schrijft concept-antwoorden', desc: 'Nog eens 2 stukken per seconde automatisch. Post 2× waard.', flavor: 'De AI is het met zichzelf eens en ondertekent namens jou. Netjes.', cost: { paraaf: 1e9, notulen: 20_000 }, effects: [{ t: 'inboxAuto', perSec: 2 }, { t: 'inboxValue', x: 2 }] },
+  { id: 'pa_3', kind: 'post', line: 'postauto', branch: 'post', requires: ['pa_2', 't_kantlijn_0'], name: 'Kanttekening schrijft concept-antwoorden', desc: 'Nog eens 2 stukken per seconde automatisch. Post 2× waard.', flavor: 'De AI is het met zichzelf eens en ondertekent namens jou. Netjes.', cost: { paraaf: 1e9, notulen: 20_000 }, effects: [{ t: 'inboxAuto', perSec: 2 }, { t: 'inboxValue', x: 2 }] },
   { id: 'pa_4', kind: 'post', line: 'postauto', branch: 'post', requires: ['pa_3', 'p_4'], name: 'Automatische Ontvangstbevestiging', desc: 'Handelt 10 stukken per seconde af. Post 3× waard.', flavor: '"Uw bericht is ontvangen en wordt met de grootst mogelijke zorgvuldigheid genegeerd."', cost: { paraaf: 1e14, kamerbrief: 50_000 }, effects: [{ t: 'inboxAuto', perSec: 10 }, { t: 'inboxValue', x: 3 }] },
   { id: 'pa_5', kind: 'post', line: 'postauto', branch: 'post', requires: ['pa_4', 'p_5'], name: 'Postkamer in de Polder', desc: 'Handelt 50 stukken per seconde af. Post 10× waard.', flavor: 'Een complete postsorteerfabriek, gebouwd op 4 meter onder NAP.', cost: { paraaf: 1e19, archief: 2_000 }, effects: [{ t: 'inboxAuto', perSec: 50 }, { t: 'inboxValue', x: 10 }] },
 ];

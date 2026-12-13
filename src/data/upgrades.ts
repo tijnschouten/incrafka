@@ -50,7 +50,7 @@ const organisatie: UpgradeDef[] = [
   { id: 'o_plat', branch: 'organisatie', requires: ['o_assistent'], rank: 3, name: 'Platte Organisatie', desc: 'Elke leidinggevende begeleidt 1 persoon meer.', flavor: 'We schrappen een managementlaag. En richten twee coördinatielagen op.', kind: 'innovatie', cost: { paraaf: 30_000 }, effects: [{ t: 'span', add: 1 }] },
   { id: 'o_zelfsturend', branch: 'organisatie', requires: ['o_plat', 'i_flexplek'], rank: 5, name: 'Zelfsturende Teams', desc: 'Elke leidinggevende begeleidt 2 personen meer.', flavor: 'De teams sturen zichzelf. De teamleider stuurt een mail dat ze dat goed doen.', kind: 'innovatie', cost: { paraaf: 1_000_000 }, effects: [{ t: 'span', add: 2 }] },
   { id: 'o_matrix', branch: 'organisatie', requires: ['o_zelfsturend', 'i_synergie1'], rank: 8, name: 'Matrixorganisatie', desc: 'Alle begeleidingsruimte ×2. Iedereen heeft voortaan twee leidinggevenden.', flavor: 'Lijn én project. Dus ook twee functioneringsgesprekken per jaar.', kind: 'innovatie', cost: { paraaf: 5e7 }, effects: [{ t: 'spanMult', x: 2 }] },
-  { id: 'o_loopbaan', branch: 'organisatie', requires: ['o_matrix'], rank: 9, name: 'Loopbaanpad met Versnelde Doorgroei', desc: 'Functie-eisen voor doorgroeien 50% lager (paraafjes én resultaten).', flavor: 'Elke maand een nieuwe titel, elk jaar dezelfde stoel.', kind: 'innovatie', cost: { paraaf: 2e8 }, effects: [{ t: 'rankCost', x: 0.5 }] },
+  { id: 'o_loopbaan', branch: 'organisatie', requires: ['o_matrix'], rank: 8, name: 'Loopbaanpad met Versnelde Doorgroei', desc: 'Functie-eisen voor doorgroeien 30% lager (paraafjes én resultaten).', flavor: 'Elke maand een nieuwe titel, elk jaar dezelfde stoel.', kind: 'innovatie', cost: { paraaf: 2e8 }, effects: [{ t: 'rankCost', x: 0.7 }] },
   { id: 'o_agile', branch: 'organisatie', requires: ['o_loopbaan', 't_vliegwiel_0'], name: 'Agile Werken (Tribes, Squads & Chapters)', desc: 'Alle begeleidingsruimte ×3.', flavor: 'De tribe heeft een stand-up over de retro van de refinement.', kind: 'innovatie', cost: { paraaf: 3e12, kamerbrief: 5_000 }, effects: [{ t: 'spanMult', x: 3 }] },
   { id: 'o_holacratie', branch: 'organisatie', requires: ['o_agile'], rank: 14, name: 'Holacratie', desc: 'Alle begeleidingsruimte ×5. Niemand is de baas, dus iedereen kan onder iedereen.', flavor: 'Je rol is "Cirkel-Verbinder (lead link)". Het staat op je mok.', kind: 'innovatie', cost: { paraaf: 1e16, archief: 10 }, effects: [{ t: 'spanMult', x: 5 }] },
   { id: 'o_kwantum', branch: 'organisatie', requires: ['o_holacratie'], ...P5, name: 'Kwantum-organogram', desc: 'Alle begeleidingsruimte ×1000. Iedereen rapporteert aan iedereen, tegelijk.', flavor: 'Het organogram verandert zodra je ernaar kijkt. Daarom kijkt niemand.', kind: 'innovatie', cost: { paraaf: 1e21, archief: 1e5 }, effects: [{ t: 'spanMult', x: 1000 }] },
@@ -79,11 +79,11 @@ const archief: UpgradeDef[] = [
 
 // ── Tools — met een knipoog naar onze eigen tools ─────────────────────
 export const TOOL_LINES = [
-  { id: 'notabene', name: 'NotaBene', tagline: 'Notulen uit geluidsopnames', icon: '🎙️', phase: 2 },
-  { id: 'kantlijn', name: 'Kantlijn', tagline: 'Samen schrijven, met AI in de marge', icon: '🖊️', phase: 2 },
-  { id: 'stemband', name: 'Stemband', tagline: 'Live transcriptie van debatten', icon: '🗣️', phase: 3 },
-  { id: 'luma', name: 'LUMA', tagline: 'Dataplatform & dashboards', icon: '📊', phase: 3 },
-  { id: 'vliegwiel', name: 'Vliegwiel', tagline: 'Zelf tools bouwen, zonder aanbesteding', icon: '⚙️', phase: 3 },
+  { id: 'notabene', name: 'NotaBeter', tagline: 'Notulen uit geluidsopnames', icon: '🎙️', phase: 2 },
+  { id: 'kantlijn', name: 'Kanttekening', tagline: 'Samen schrijven, met AI in de marge', icon: '🖊️', phase: 2 },
+  { id: 'stemband', name: 'Stemvork', tagline: 'Live transcriptie van debatten', icon: '🗣️', phase: 3 },
+  { id: 'luma', name: 'LAMA', tagline: 'Dataplatform & dashboards', icon: '🦙', phase: 3 },
+  { id: 'vliegwiel', name: 'Tandwiel', tagline: 'Zelf tools bouwen, zonder aanbesteding', icon: '⚙️', phase: 3 },
 ] as const;
 
 const tool = (line: string, tier: number, u: Omit<UpgradeDef, 'kind' | 'line' | 'id' | 'requires'> & { id?: string }): UpgradeDef => ({
@@ -95,40 +95,40 @@ const tool = (line: string, tier: number, u: Omit<UpgradeDef, 'kind' | 'line' | 
 });
 
 const toolUpgrades: UpgradeDef[] = [
-  // NotaBene
-  tool('notabene', 0, { name: 'NotaBene', desc: 'Zet overleg automatisch om in notulen (10% van overleg/s). Notulen versnellen overleg.', flavor: 'Luistert mee. Schrijft mee. Vat samen: "Er is overlegd."', cost: { overleg: 300 }, unlock: phase(2), effects: [{ t: 'notabene', x: 1 }] }),
-  tool('notabene', 1, { name: 'NotaBene notuleert ook de stiltes', desc: 'Notulen 3×.', flavor: '"[14:02–14:19: stilte. Instemmend, zo lijkt het.]"', cost: { overleg: 5_000, notulen: 200 }, effects: [{ t: 'notabene', x: 3 }] }),
-  tool('notabene', 2, { name: 'NotaBene notuleert het overleg over de notulen', desc: 'Notulen 3×. Overleg 2×.', flavor: 'Vaststelling van de notulen van de vaststelling van de notulen.', cost: { overleg: 100_000, notulen: 5_000 }, effects: [{ t: 'notabene', x: 3 }, { t: 'res', res: 'overleg', x: 2 }] }),
+  // NotaBeter
+  tool('notabene', 0, { name: 'NotaBeter', desc: 'Zet overleg automatisch om in notulen (10% van overleg/s). Notulen versnellen overleg.', flavor: 'Luistert mee. Schrijft mee. Vat samen: "Er is overlegd."', cost: { overleg: 300 }, unlock: phase(2), effects: [{ t: 'notabene', x: 1 }] }),
+  tool('notabene', 1, { name: 'NotaBeter notuleert ook de stiltes', desc: 'Notulen 3×.', flavor: '"[14:02–14:19: stilte. Instemmend, zo lijkt het.]"', cost: { overleg: 5_000, notulen: 200 }, effects: [{ t: 'notabene', x: 3 }] }),
+  tool('notabene', 2, { name: 'NotaBeter notuleert het overleg over de notulen', desc: 'Notulen 3×. Overleg 2×.', flavor: 'Vaststelling van de notulen van de vaststelling van de notulen.', cost: { overleg: 100_000, notulen: 5_000 }, effects: [{ t: 'notabene', x: 3 }, { t: 'res', res: 'overleg', x: 2 }] }),
   tool('notabene', 3, { name: 'Notulen van Notulen', desc: 'Notulen versterken zichzelf (recursief).', flavor: 'Het verslag heeft nu een verslag. Dat verslag ook.', cost: { overleg: 5e6, notulen: 200_000 }, effects: [{ t: 'notulenRecursion' }] }),
-  tool('notabene', 4, { name: 'NotaBene notuleert overleggen die nog moeten plaatsvinden', desc: 'Notulen 10×. Offline-voortgang tot 4 uur.', flavor: 'Scheelt een hoop vergaderen. Hoewel… we vergaderen er toch maar even over.', cost: { overleg: 1e9, notulen: 5e7 }, effects: [{ t: 'notabene', x: 10 }, { t: 'offline', hours: 4 }] }),
+  tool('notabene', 4, { name: 'NotaBeter notuleert overleggen die nog moeten plaatsvinden', desc: 'Notulen 10×. Offline-voortgang tot 4 uur.', flavor: 'Scheelt een hoop vergaderen. Hoewel… we vergaderen er toch maar even over.', cost: { overleg: 1e9, notulen: 5e7 }, effects: [{ t: 'notabene', x: 10 }, { t: 'offline', hours: 4 }] }),
 
-  // Kantlijn
-  tool('kantlijn', 0, { name: 'Kantlijn', desc: 'Een AI-collega zet 2 stempels per seconde in de kantlijn.', flavor: 'Samen aan één document. Iedereen tegelijk. In de marge.', cost: { paraaf: 200_000, overleg: 200 }, unlock: phase(2), effects: [{ t: 'autoClick', perSec: 2 }] }),
+  // Kanttekening
+  tool('kantlijn', 0, { name: 'Kanttekening', desc: 'Een AI-collega zet 2 stempels per seconde in de kantlijn.', flavor: 'Samen aan één document. Iedereen tegelijk. In de marge.', cost: { paraaf: 200_000, overleg: 200 }, unlock: phase(2), effects: [{ t: 'autoClick', perSec: 2 }] }),
   tool('kantlijn', 1, { name: 'Opmerking op Opmerking', desc: 'Stempels 3×. AI-collega +3 stempels/s.', flavor: '"Eens met de opmerking van de opmerking hierboven."', cost: { paraaf: 5_000_000, overleg: 5_000 }, effects: [{ t: 'click', x: 3 }, { t: 'autoClick', perSec: 3 }] }),
-  tool('kantlijn', 2, { name: 'Kantlijn breder dan het document', desc: 'Stempels leveren extra 3% van paraafjes/s op.', flavor: 'Het document is nu een voetnoot van de opmerkingen.', cost: { paraaf: 1e9, notulen: 5_000 }, effects: [{ t: 'clickPps', pct: 0.03 }] }),
+  tool('kantlijn', 2, { name: 'Kanttekening breder dan het document', desc: 'Stempels leveren extra 3% van paraafjes/s op.', flavor: 'Het document is nu een voetnoot van de opmerkingen.', cost: { paraaf: 1e9, notulen: 5_000 }, effects: [{ t: 'clickPps', pct: 0.03 }] }),
   tool('kantlijn', 3, { name: 'Het document bestaat alleen nog uit kantlijn', desc: 'AI-collega +10 stempels/s. Stempels 5×.', flavor: 'Puur commentaar. Eindelijk geen afleiding meer door inhoud.', cost: { paraaf: 1e13, kamerbrief: 20_000 }, effects: [{ t: 'autoClick', perSec: 10 }, { t: 'click', x: 5 }] }),
-  tool('kantlijn', 4, { name: 'Kantlijn heeft een eigen Kantlijn', desc: 'Stempels leveren extra 10% van paraafjes/s op.', flavor: 'De AI geeft feedback op zijn eigen feedback. En is het er grotendeels mee eens.', cost: { paraaf: 1e18, archief: 1_000 }, effects: [{ t: 'clickPps', pct: 0.1 }] }),
+  tool('kantlijn', 4, { name: 'Kanttekening heeft een eigen Kanttekening', desc: 'Stempels leveren extra 10% van paraafjes/s op.', flavor: 'De AI geeft feedback op zijn eigen feedback. En is het er grotendeels mee eens.', cost: { paraaf: 1e18, archief: 1_000 }, effects: [{ t: 'clickPps', pct: 0.1 }] }),
 
-  // Stemband
-  tool('stemband', 0, { name: 'Stemband', desc: 'Spontane Kamervragen verschijnen 50% vaker en duren langer.', flavor: 'Live transcriptie van het debat. De vraag staat er al voordat het Kamerlid uitgesproken is.', cost: { kamerbrief: 100 }, unlock: phase(3), effects: [{ t: 'eventFreq', x: 1.5 }] }),
-  tool('stemband', 1, { name: 'Stemband vangt Kamervragen automatisch op', desc: 'Spontane Kamervragen worden automatisch beantwoord.', flavor: 'Antwoord gereed binnen 3 seconden. Termijn: 3 weken. We wachten dus nog even.', cost: { kamerbrief: 2_000, notulen: 50_000 }, effects: [{ t: 'eventAuto' }] }),
-  tool('stemband', 2, { name: 'Stemband transcribeert het gemompel in de wandelgangen', desc: 'Event-bonussen 2× zo sterk.', flavor: '"…zei hij echt dat de motie…" — volledig doorzoekbaar.', cost: { kamerbrief: 50_000 }, effects: [{ t: 'eventPower', x: 2 }] }),
-  tool('stemband', 3, { name: 'Stemband transcribeert debatten vóórdat ze plaatsvinden', desc: 'Kamerbrieven 5×. Events 2× zo vaak.', flavor: 'Het verslag is af. Het debat kan nu eigenlijk vervallen.', cost: { kamerbrief: 2e6, archief: 50 }, effects: [{ t: 'res', res: 'kamerbrief', x: 5 }, { t: 'eventFreq', x: 2 }] }),
-  tool('stemband', 4, { name: 'Stemband transcribeert de gedachten van het Kamerlid', desc: 'Alle productie 5×.', flavor: 'Opvallend veel gedachten over de lunch.', cost: { kamerbrief: 1e9, archief: 1e6 }, effects: [{ t: 'all', x: 5 }] }),
+  // Stemvork
+  tool('stemband', 0, { name: 'Stemvork', desc: 'Spontane Kamervragen verschijnen 50% vaker en duren langer.', flavor: 'Live transcriptie van het debat. De vraag staat er al voordat het Kamerlid uitgesproken is.', cost: { kamerbrief: 100 }, unlock: phase(3), effects: [{ t: 'eventFreq', x: 1.5 }] }),
+  tool('stemband', 1, { name: 'Stemvork vangt Kamervragen automatisch op', desc: 'Spontane Kamervragen worden automatisch beantwoord.', flavor: 'Antwoord gereed binnen 3 seconden. Termijn: 3 weken. We wachten dus nog even.', cost: { kamerbrief: 2_000, notulen: 50_000 }, effects: [{ t: 'eventAuto' }] }),
+  tool('stemband', 2, { name: 'Stemvork transcribeert het gemompel in de wandelgangen', desc: 'Event-bonussen 2× zo sterk.', flavor: '"…zei hij echt dat de motie…" — volledig doorzoekbaar.', cost: { kamerbrief: 50_000 }, effects: [{ t: 'eventPower', x: 2 }] }),
+  tool('stemband', 3, { name: 'Stemvork transcribeert debatten vóórdat ze plaatsvinden', desc: 'Kamerbrieven 5×. Events 2× zo vaak.', flavor: 'Het verslag is af. Het debat kan nu eigenlijk vervallen.', cost: { kamerbrief: 2e6, archief: 50 }, effects: [{ t: 'res', res: 'kamerbrief', x: 5 }, { t: 'eventFreq', x: 2 }] }),
+  tool('stemband', 4, { name: 'Stemvork transcribeert de gedachten van het Kamerlid', desc: 'Alle productie 5×.', flavor: 'Opvallend veel gedachten over de lunch.', cost: { kamerbrief: 1e9, archief: 1e6 }, effects: [{ t: 'all', x: 5 }] }),
 
-  // LUMA
-  tool('luma', 0, { name: 'LUMA', desc: 'Opent het LUMA-dashboard. Alle productie +1% per gekochte upgrade (dashboard).', flavor: 'Datagedreven werken. Eindelijk zien we hoeveel we stempelen.', cost: { kamerbrief: 250 }, unlock: phase(3), effects: [{ t: 'tabLuma' }, { t: 'luma', add: 1 }] }),
+  // LAMA
+  tool('luma', 0, { name: 'LAMA', desc: 'Opent het LAMA-dashboard. Alle productie +1% per gekochte upgrade (dashboard).', flavor: 'Datagedreven werken. Eindelijk zien we hoeveel we stempelen.', cost: { kamerbrief: 250 }, unlock: phase(3), effects: [{ t: 'tabLuma' }, { t: 'luma', add: 1 }] }),
   tool('luma', 1, { name: 'Dashboard over het Aantal Dashboards', desc: 'Dashboard-bonus 2×.', flavor: 'KPI: aantal KPI\'s. Doel: meer.', cost: { kamerbrief: 5_000, overleg: 1e6 }, effects: [{ t: 'luma', add: 1 }] }),
   tool('luma', 2, { name: 'Datagedreven Besluit om Meer Data te Verzamelen', desc: 'Kamerbrieven 3×. Dashboard-bonus +1.', flavor: 'De data wees uit dat er te weinig data was. Helder.', cost: { kamerbrief: 100_000 }, effects: [{ t: 'res', res: 'kamerbrief', x: 3 }, { t: 'luma', add: 1 }] }),
   tool('luma', 3, { name: 'Realtime Dashboard van de Archiefdelta', desc: 'Archief 3×. Resource-bonussen 1,5× sterker.', flavor: 'Je kunt nu live zien hoe Nederland onder de ordners verdwijnt. Groene pijltjes!', cost: { kamerbrief: 5e6, archief: 200 }, effects: [{ t: 'res', res: 'archief', x: 3 }, { t: 'resBoost', x: 1.5 }] }),
   tool('luma', 4, { name: 'Het Dashboard dat Zichzelf Bekijkt', desc: 'Dashboard-bonus +3.', flavor: 'Bezoekersaantallen: oneindig. Allemaal van zichzelf.', cost: { kamerbrief: 5e8, archief: 1e5 }, effects: [{ t: 'luma', add: 3 }] }),
 
-  // Vliegwiel
-  tool('vliegwiel', 0, { name: 'Vliegwiel', desc: 'Wervingen, aanbestedingen en compliance-trajecten duren 75% korter.', flavor: 'Zelf bouwen in weken in plaats van inkopen in jaren. De inkoopafdeling is er nog stil van.', cost: { kamerbrief: 150, paraaf: 1e9 }, unlock: phase(3), effects: [{ t: 'tender', x: 0.25 }] }),
-  tool('vliegwiel', 1, { name: 'Vliegwiel draait op toeren', desc: 'Vacatures en aanbestedingen starten vanzelf en duren nog eens 80% korter.', flavor: 'De bezwaartermijn loopt nog, maar het vliegwiel draait gewoon door.', cost: { kamerbrief: 3_000 }, effects: [{ t: 'tenderAuto' }, { t: 'tender', x: 0.2 }] }),
-  tool('vliegwiel', 2, { name: 'Vliegwiel bouwt zelf medewerkers', desc: 'Vliegwiel werft zelf medewerkers in jouw lagen, van een eigen budget (25% van je productie, extra). Kost jou niets.', flavor: 'Een tool die tools bouwt die medewerkers bouwen. HR is geïnformeerd (via een tool).', cost: { kamerbrief: 40_000, notulen: 1e6 }, effects: [{ t: 'autobuy', what: 'gens' }] }),
-  tool('vliegwiel', 3, { name: 'Vliegwiel Innovatielab', desc: 'Innovaties in de Innovatieboom 25% goedkoper. Alle productie 2×.', flavor: 'Van idee naar livegang in 0,3 seconden. Inclusief DPIA.', cost: { kamerbrief: 1e6, archief: 20 }, effects: [{ t: 'upgradeCost', kind: 'innovatie', x: 0.75 }, { t: 'all', x: 2 }] }),
-  tool('vliegwiel', 4, { name: 'Vliegwiel levert stroom aan het ministerie', desc: 'Alle productie 3×. Medewerkers 25% goedkoper.', flavor: 'Het draait zo hard dat het hele gebouw er op loopt. Groene energie, eigen beheer.', cost: { kamerbrief: 1e8, archief: 5e4 }, effects: [{ t: 'all', x: 3 }, { t: 'cost', x: 0.75 }] }),
+  // Tandwiel
+  tool('vliegwiel', 0, { name: 'Tandwiel', desc: 'Wervingen, aanbestedingen en compliance-trajecten duren 75% korter.', flavor: 'Zelf bouwen in weken in plaats van inkopen in jaren. De inkoopafdeling is er nog stil van.', cost: { kamerbrief: 150, paraaf: 1e9 }, unlock: phase(3), effects: [{ t: 'tender', x: 0.25 }] }),
+  tool('vliegwiel', 1, { name: 'Tandwiel draait op toeren', desc: 'Vacatures en aanbestedingen starten vanzelf en duren nog eens 80% korter.', flavor: 'De bezwaartermijn loopt nog, maar het vliegwiel draait gewoon door.', cost: { kamerbrief: 3_000 }, effects: [{ t: 'tenderAuto' }, { t: 'tender', x: 0.2 }] }),
+  tool('vliegwiel', 2, { name: 'Tandwiel bouwt zelf medewerkers', desc: 'Tandwiel werft zelf medewerkers in jouw lagen, van een eigen budget (25% van je productie, extra). Kost jou niets.', flavor: 'Een tool die tools bouwt die medewerkers bouwen. HR is geïnformeerd (via een tool).', cost: { kamerbrief: 40_000, notulen: 1e6 }, effects: [{ t: 'autobuy', what: 'gens' }] }),
+  tool('vliegwiel', 3, { name: 'Tandwiel Innovatielab', desc: 'Innovaties in de Innovatieboom 25% goedkoper. Alle productie 2×.', flavor: 'Van idee naar livegang in 0,3 seconden. Inclusief DPIA.', cost: { kamerbrief: 1e6, archief: 20 }, effects: [{ t: 'upgradeCost', kind: 'innovatie', x: 0.75 }, { t: 'all', x: 2 }] }),
+  tool('vliegwiel', 4, { name: 'Tandwiel levert stroom aan het ministerie', desc: 'Alle productie 3×. Medewerkers 25% goedkoper.', flavor: 'Het draait zo hard dat het hele gebouw er op loopt. Groene energie, eigen beheer.', cost: { kamerbrief: 1e8, archief: 5e4 }, effects: [{ t: 'all', x: 3 }, { t: 'cost', x: 0.75 }] }),
 ];
 
 // ── Digitale autonomie ────────────────────────────────────────────────

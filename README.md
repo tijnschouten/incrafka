@@ -1,6 +1,6 @@
 # Incrafka
 
-Een kafkaëske incremental game voor het eindejaar: je bent ambtenaar bij het (fictieve) **Ministerie van Indieningen en Wachttijden** en zet paraafjes. Steeds efficiënter. Tot het archief het zonnestelsel bedekt.
+Een kafkaëske incremental game voor het eindejaar: je bent ambtenaar bij het (fictieve) **Ministerie van Aanvragen en Wachttijden** en zet paraafjes. Steeds efficiënter. Tot het archief het zonnestelsel bedekt.
 
 ## Ontwikkelen
 

@@ -22,9 +22,9 @@ export type Effect =
   | { t: 'autoClick'; perSec: number }
   | { t: 'eventFreq'; x: number }
   | { t: 'eventPower'; x: number }
-  | { t: 'eventAuto' } // Stemband: Kamervragen worden automatisch opgevangen
+  | { t: 'eventAuto' } // Stemvork: Kamervragen worden automatisch opgevangen
   | { t: 'notabene'; x: number } // conversie overleg -> notulen
-  | { t: 'luma'; add: number } // LUMA-niveau (dashboards)
+  | { t: 'luma'; add: number } // LAMA-niveau (dashboards)
   | { t: 'resBoost'; x: number } // versterk resource -> paraaf multipliers
   | { t: 'milestone'; add: number } // mijlpaal-multiplier
   | { t: 'prestige'; x: number } // schaalverhogingen-opbrengst
@@ -33,18 +33,23 @@ export type Effect =
   | { t: 'formBonus'; x: number }
   | { t: 'autonomyBonus' } // alles x (1 + autonomie%/50)
   | { t: 'caBonus' } // alles x (1 + totaal coalitieakkoorden)
-  | { t: 'notulenRecursion' } // NotaBene: notulen versterken zichzelf
+  | { t: 'notulenRecursion' } // NotaBeter: notulen versterken zichzelf
   | { t: 'startBoost' } // begin elke run met voorsprong
   | { t: 'skipFormatie' }
   | { t: 'unlockBranch'; branch: string }
-  | { t: 'tabLuma' } // ontgrendelt LUMA-dashboard
+  | { t: 'tabLuma' } // ontgrendelt LAMA-dashboard
   | { t: 'span'; add: number } // elke leidinggevende begeleidt +add mensen
   | { t: 'spanMult'; x: number } // alle begeleidingsruimte ×
   | { t: 'spanYou'; add: number } // jij begeleidt +add mensen direct
   | { t: 'rankCost'; x: number } // doorgroeien goedkoper
   | { t: 'inboxRate'; x: number } // post komt sneller binnen
   | { t: 'inboxValue'; x: number } // post levert meer op
-  | { t: 'inboxAuto'; perSec: number }; // post wordt automatisch afgehandeld
+  | { t: 'inboxAuto'; perSec: number } // post wordt automatisch afgehandeld
+  | { t: 'startGens'; gens: Record<string, number> } // begin elke ronde met deze medewerkers
+  | { t: 'keepUpgrades'; ids: string[] } // begin elke ronde met deze innovaties
+  | { t: 'perUpgrade'; pct: number } // alles × (1 + pct × aantal innovaties deze ronde)
+  | { t: 'perRank'; x: number } // alles × x^functie
+  | { t: 'perReorg'; pct: number }; // alles × (1 + pct × aantal reorganisaties)
 
 export interface GeneratorDef {
   id: string;
@@ -92,10 +97,10 @@ export interface SkillNode {
   desc: string;
   cost: number;
   requires: string[];
-  excludes?: string[];
   effects: Effect[];
-  x: number;
-  y: number;
+  flavor?: string;
+  /** Werkt pas vanaf deze fase (anders doet de functie nog niets). */
+  phase?: number;
 }
 
 export interface MetaDef {
@@ -227,6 +232,8 @@ export interface GameState {
   autoBudget: number;
   upgrades: Record<string, true>;
   skills: Record<string, true>;
+  /** Versie van het Functiehuis waarmee de skills gekocht zijn (bij een nieuwe versie: punten terug). */
+  skillTreeV?: number;
   meta: Record<string, true>;
   achievements: Record<string, number>;
   challengeDone: Record<string, true>;
