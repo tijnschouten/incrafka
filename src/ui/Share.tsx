@@ -4,6 +4,7 @@ import { fmt, fmtTime } from '../engine/format';
 import type { GameState } from '../engine/types';
 
 export const SITE_URL = 'https://incrafka.nl';
+export const REPO_URL = 'https://github.com/tijnschouten/incrafka';
 
 /** Tekst om je voortgang te delen (bijvoorbeeld op LinkedIn). */
 export function shareText(s: GameState, ending = false): string {

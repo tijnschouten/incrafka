@@ -4,6 +4,7 @@ import { ACHIEVEMENTS } from '../data/achievements';
 import { DEBUG, actions } from '../store';
 import type { Notation } from '../engine/types';
 import { ConfirmButton, Panel, useS } from './common';
+import { REPO_URL } from './Share';
 
 export function Jubilea() {
   const { s } = useS();
@@ -127,6 +128,11 @@ export function Settings() {
       <p className="colofon">
         Incrafka is een eindejaarsknipoog: een liefdevolle parodie. Alle gelijkenissen met bestaande loketten, overleggen en tools zijn
         volstrekt bewust. Het Ministerie van Aanvragen en Wachttijden bestaat niet (de aanvraag is in behandeling).
+      </p>
+      <p className="colofon colofon-links">
+        <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
+          Broncode op GitHub
+        </a>
       </p>
     </Panel>
   );

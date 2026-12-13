@@ -968,3 +968,6 @@ body { font-variant-numeric: tabular-nums; }
 .span-full { font-size: 11px; font-weight: 700; color: #fff; background: #b3261e; border-radius: 8px; padding: 0 6px; }
 .span-sub .rs-career { padding: 0; }
 @media (max-width: 600px) { .span-sub { flex-wrap: wrap; white-space: normal; row-gap: 2px; } }
+.colofon-links { margin-top: 4px; font-style: normal; }
+.colofon-links a { color: var(--muted); }
+.colofon-links a:hover { color: var(--ink); }
