@@ -447,7 +447,13 @@ export function Career() {
             {pps < need && <p className="hint">Resultaten haal je met innovaties uit de Innovatieboom en een goed gevulde organisatie.</p>}
           </div>
         ) : (
-          <div className="career-top">🏆 Hoger kan niet. Dachten we.</div>
+          <div className="career-top">
+            🏆 Hoger kan niet. Dachten we.
+            <small>
+              Je bent <i>plaatsvervangend</i>: de echte Ambtenaar van het Multiversum zit in een ander universum in een overleg. Dat overleg loopt uit. Tot die tijd neem jij waar, net als iedereen op
+              deze ladder.
+            </small>
+          </div>
         )}
         {s.rank > 0 && <ShareButton s={s} />}
       </div>
