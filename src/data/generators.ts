@@ -6,6 +6,16 @@ const GROWTH: Record<number, number> = { 1: 1.18, 2: 1.22, 3: 1.22, 4: 1.22, 5: 
 const FREE_GROWTH = 1.3;
 const g = (d: Omit<GeneratorDef, 'growth'> & { growth?: number }): GeneratorDef => ({ growth: d.produces === 'overleg' || d.produces === 'kamerbrief' ? FREE_GROWTH : GROWTH[d.phase], ...d });
 
+// De Archiefdelta: land is schaars. Polders kunnen alleen achter een dijk, dijken alleen achter Deltawerken.
+// Zo kies je tussen uitbreiden (dijken, deltawerken) en vullen (polders, en fabrieken die ze sneller vullen).
+export const POLDER_BASE = 5;
+export const POLDERS_PER_DIJK = 3;
+export const DIJK_BASE = 3;
+export const DIJKEN_PER_DELTA = 2;
+export const FABRIEK_BOOST = 0.2;
+export const MAAN_BASE = 10;
+export const MAAN_PER_OVERLEG = 5;
+
 export const GENERATORS: GeneratorDef[] = [
   // ── Fase 1: Het Loket ──────────────────────────────────────────────
   g({ id: 'stagiair', fte: 1, name: 'Stagiair', plural: 'Stagiairs', icon: '🧑‍🎓', phase: 1, produces: 'paraaf', baseCost: 15, baseProd: 0.1, tender: 0,
@@ -52,21 +62,21 @@ export const GENERATORS: GeneratorDef[] = [
   // ── Fase 4: De Archiefdelta ────────────────────────────────────────
   g({ id: 'loket', fte: 400, name: 'Digitaal Loket (bij voorkeur op papier)', plural: 'Digitale Loketten', icon: '🖥️', phase: 4, produces: 'paraaf', baseCost: 1e12, baseProd: 1e7, tender: 100,
     desc: 'Volledig digitaal. Wel even uitprinten, ondertekenen, inscannen en per post opsturen.' }),
-  g({ id: 'archiefpolder', fte: 0, name: 'Archiefpolder', plural: 'Archiefpolders', icon: '🌾', phase: 4, produces: 'archief', costRes: 'archief', baseCost: 0.1, baseProd: 0.001, tender: 110,
+  g({ id: 'archiefpolder', fte: 0, name: 'Archiefpolder', plural: 'Archiefpolders', icon: '🌾', phase: 4, produces: 'archief', costRes: 'archief', baseCost: 0.1, baseProd: 0.001, tender: 110, land: { by: 'dossierdijk', base: POLDER_BASE, per: POLDERS_PER_DIJK },
     desc: 'Drooggelegd land, volgezet met rijdende archiefkasten. Typisch Hollandse oplossing.' }),
   g({ id: 'terugwerkend', fte: 800, name: 'Afdeling Terugwerkende Kracht', plural: 'Afdelingen Terugwerkende Kracht', icon: '⏳', phase: 4, produces: 'paraaf', baseCost: 1.4e13, baseProd: 6.5e7, tender: 110,
     desc: 'Parafeert formulieren die gisteren al afgehandeld hadden moeten zijn. Met succes.' }),
-  g({ id: 'dossierdijk', fte: 0, name: 'Dijk van Dossiers', plural: 'Dijken van Dossiers', icon: '🧱', phase: 4, produces: 'archief', costRes: 'archief', baseCost: 2, baseProd: 0.012, tender: 120,
+  g({ id: 'dossierdijk', fte: 0, name: 'Dijk van Dossiers', plural: 'Dijken van Dossiers', icon: '🧱', phase: 4, produces: 'archief', costRes: 'archief', baseCost: 2, baseProd: 0.012, tender: 120, land: { by: 'deltawerk', base: DIJK_BASE, per: DIJKEN_PER_DELTA },
     desc: 'Opgebouwd uit ordners met afgehandelde zaken. Houdt het water én de wachtrij tegen.' }),
-  g({ id: 'formulierfabriek', fte: 0, name: 'Formulierfabriek', plural: 'Formulierfabrieken', icon: '🏗️', phase: 4, produces: 'archief', costRes: 'archief', baseCost: 40, baseProd: 0.15, tender: 130,
-    desc: 'Produceert formulieren om de productie van formulieren aan te vragen.' }),
+  g({ id: 'formulierfabriek', fte: 0, name: 'Formulierfabriek', plural: 'Formulierfabrieken', icon: '🏗️', phase: 4, produces: 'archief', costRes: 'archief', baseCost: 40, baseProd: 0, tender: 130, boosts: { ids: ['archiefpolder', 'dossierdijk', 'deltawerk', 'maanpolder', 'zonnestelsel'], pct: FABRIEK_BOOST },
+    desc: 'Produceert formulieren om de productie van formulieren aan te vragen. Daarmee loopt al je archief sneller vol.' }),
   g({ id: 'deltawerk', fte: 0, name: 'Deltawerken voor Papierstromen', plural: 'Deltawerken', icon: '🌊', phase: 4, produces: 'archief', costRes: 'archief', baseCost: 800, baseProd: 2, tender: 140,
     desc: 'Beheerst de papierstroom met sluizen, stuwen en een ingenieus systeem van postvakjes.' }),
 
   // ── Fase 5: Bureaucratische Singulariteit ─────────────────────────
   g({ id: 'kwantum', fte: 0, name: 'Kwantumparafeerder', plural: 'Kwantumparafeerders', icon: '⚛️', phase: 5, produces: 'paraaf', baseCost: 1e19, baseProd: 1e11, tender: 150,
     desc: 'Parafeert in superpositie: tegelijk goedgekeurd én in behandeling.' }),
-  g({ id: 'maanpolder', fte: 0, name: 'Inpoldering van de Maan', plural: 'Maanpolders', icon: '🌕', phase: 5, produces: 'archief', costRes: 'archief', baseCost: 50_000, baseProd: 80, tender: 160,
+  g({ id: 'maanpolder', fte: 0, name: 'Inpoldering van de Maan', plural: 'Maanpolders', icon: '🌕', phase: 5, produces: 'archief', costRes: 'archief', baseCost: 50_000, baseProd: 80, tender: 160, land: { by: 'zonnestelsel', base: MAAN_BASE, per: MAAN_PER_OVERLEG },
     desc: 'Eerst een dijk om de Zee der Stilte. Daarna een gemaal. Daarna archiefkasten.' }),
   g({ id: 'dyson', fte: 0, name: 'Dyson-sfeer van Ordners', plural: 'Dyson-sferen', icon: '☀️', phase: 5, produces: 'paraaf', baseCost: 1e23, baseProd: 1e13, tender: 170,
     desc: 'Vangt alle zonne-energie op om de printers draaiende te houden. Rug-etiketten op alfabet.' }),

@@ -96,6 +96,7 @@ export function AmbiDock({ go }: { go: (tab: string) => void }) {
           </div>
           <div className="as-msg">⭐ {a.text}</div>
           {a.where && <div className="as-where">{a.where}</div>}
+          {a.extra && <div className="as-extra">{a.extra}</div>}
           <div className="ap-foot">
             {a.action && (
               <button className="btn small" onClick={a.action.run}>

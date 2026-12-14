@@ -187,3 +187,32 @@ export function cachedOptions(s: GameState, rates: Rates): Option[] {
 export function uiBest(s: GameState, rates: Rates): Option | null {
   return cachedOptions(s, rates).find((o) => o.wait < 120) ?? null;
 }
+
+/** Een aankoop die je met archief betaalt (fase 4 en 5): los van je paraafjes. */
+export interface ArchiveBuy {
+  id: string;
+  /** Seconden tot de koop zichzelf in archief heeft terugbetaald. */
+  payback: number;
+  /** Seconden sparen tot je hem kunt betalen (0 = nu). */
+  wait: number;
+  /** Wachten + terugverdienen: hoe lager, hoe beter. */
+  score: number;
+}
+
+/** Alle archiefgebouwen die je nu (of binnen twee minuten) kunt kopen, beste eerst. */
+export function archiveOptions(s: GameState, rates: Rates): ArchiveBuy[] {
+  const out: ArchiveBuy[] = [];
+  const pps = rates.pps.archief;
+  for (const g of GENERATORS) {
+    if (costRes(g) !== 'archief' || !canBuyGen(s, g.id) || hireBlock(s, g, rates.mods)) continue;
+    const owned = s.gens[g.id] ?? 0;
+    const price = genCost(g, owned, 1, rates.mods);
+    const after = computeRates({ ...s, gens: { ...s.gens, [g.id]: owned + 1 } } as GameState, rates.mods);
+    const d = after.pps.archief - pps;
+    if (d <= 0) continue;
+    const wait = Math.max(0, price - s.res.archief) / Math.max(1e-12, pps);
+    if (wait > 120) continue;
+    out.push({ id: g.id, payback: price / d, wait, score: wait + price / d });
+  }
+  return out.sort((a, b) => a.score - b.score);
+}

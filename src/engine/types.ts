@@ -67,6 +67,10 @@ export interface GeneratorDef {
   icon: string;
   /** Hoeveel bureaus één eenheid inneemt (0 = geen bureau nodig). */
   fte: number;
+  /** Land: kan alleen gebouwd worden achter een ander gebouw (bijv. polders achter dijken). */
+  land?: { by: string; base: number; per: number };
+  /** Versneller: maakt zelf niets, maar maakt deze gebouwen pct sterker per stuk. */
+  boosts?: { ids: string[]; pct: number };
 }
 
 export type UpgradeKind = 'innovatie' | 'klik' | 'generator' | 'tool' | 'autonomie' | 'finale' | 'post';

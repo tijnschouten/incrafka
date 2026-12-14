@@ -1,7 +1,7 @@
 import { RANKS } from '../data/hierarchy';
 import { UPGRADES, UPGRADE_BY_ID } from '../data/upgrades';
 import { upgradeAvailable } from '../engine/actions';
-import { cachedOptions, type Option } from '../engine/advice';
+import { archiveOptions, cachedOptions, type ArchiveBuy, type Option } from '../engine/advice';
 import { canAfford, canPromote, delegatedTo, genVisible, rankAllows, reorgAdvice, upgradeCost, type Rates, type ReorgAdvice } from '../engine/formulas';
 import { GENERATORS } from '../data/generators';
 import type { GameState, UpgradeDef } from '../engine/types';
@@ -106,4 +106,20 @@ export function bestTab(b: BestChoice): string | null {
   if (b.kind === 'reorg') return 'reorg';
   if (b.kind === 'career') return upgradeTab(b.upg.id);
   return b.pick.kind === 'gen' ? 'medewerkers' : upgradeTab(b.pick.id);
+}
+
+/** Beste koop voor je archief, stabiel (zelfde marge als het gewone advies). */
+const archiveCache = new WeakMap<Rates, ArchiveBuy | null>();
+let lastArchive: string | null = null;
+export function bestArchiveBuy(s: GameState, rates: Rates): ArchiveBuy | null {
+  if (s.settings.assistantOff || s.formatie > 0) return null;
+  const hit = archiveCache.get(rates);
+  if (hit !== undefined) return hit;
+  const all = archiveOptions(s, rates);
+  const top = all[0] ?? null;
+  const kept = all.find((o) => o.id === lastArchive) ?? null;
+  const best = kept && top && top.id !== kept.id && top.score > kept.score * SWITCH_MARGIN ? kept : top;
+  lastArchive = best?.id ?? null;
+  archiveCache.set(rates, best);
+  return best;
 }

@@ -20,8 +20,12 @@ function ac(): AudioContext | null {
     }
   }
   if (ctx.state === 'suspended') void ctx.resume();
+  // Na een paar seconden stilte de audio-thread pauzeren: anders kost hij continu processortijd.
+  clearTimeout(idle);
+  idle = setTimeout(() => void ctx?.suspend(), 3000);
   return ctx;
 }
+let idle: ReturnType<typeof setTimeout> | undefined;
 
 function tone(freq: number, dur: number, type: OscillatorType = 'sine', vol = 0.08, delay = 0, slide?: number) {
   const c = ac();

@@ -8,7 +8,7 @@ import { INNOVATION_BRANCHES, TOOL_LINES, UPGRADE_BY_ID } from '../data/upgrades
 import { tenderTime } from '../engine/formulas';
 import { fmtTime } from '../engine/format';
 import { actions } from '../store';
-import { bestChoice, upgradeTab } from './best';
+import { bestArchiveBuy, bestChoice, upgradeTab } from './best';
 
 /** Kleine knipogen onder het advies. Wisselen per advies, niet per tick. */
 export const DISCLAIMERS = [
@@ -53,10 +53,30 @@ export interface Advice {
   text: ReactNode;
   where: string;
   action?: { label: string; run: () => void };
+  /** Tweede tip: archief wordt los van paraafjes betaald, dus dit kan er altijd naast. */
+  extra?: ReactNode;
 }
 
 export function describeAdvice(s: GameState, rates: Rates, go?: (tab: string) => void): Advice {
-const best = bestChoice(s, rates);
+  const main = describeMain(s, rates, go);
+  const arch = bestArchiveBuy(s, rates);
+  if (!arch || arch.wait > 0) return main;
+  const g = GEN_BY_ID[arch.id];
+  return {
+    ...main,
+    extra: (
+      <>
+        🗄️ Met je archief: neem een <b>{g.name}</b>. Die verdient zich terug in ~{fmtTime(arch.payback)}.{' '}
+        <button className="link" onClick={() => showMe(go, 'medewerkers', `[data-coach="gen-${g.id}"]`)}>
+          Erheen →
+        </button>
+      </>
+    ),
+  };
+}
+
+function describeMain(s: GameState, rates: Rates, go?: (tab: string) => void): Advice {
+  const best = bestChoice(s, rates);
   if (best?.kind === 'tender') {
     const g = GEN_BY_ID[best.id];
     const what = g.fte > 0 ? 'vacature' : 'aanbesteding';

@@ -127,6 +127,8 @@ function apply(m: Mods, e: Effect) {
 /** Verzamelt alle permanente effecten (zonder buffs). */
 export function computeMods(s: GameState): Mods {
   const m = baseMods();
+  // Versnellers (zoals de Formulierfabriek) werken als ingebouwde synergie.
+  for (const g of GENERATORS) if (g.boosts) for (const id of g.boosts.ids) m.syn.push({ id, per: g.id, pct: g.boosts.pct });
   for (const id in s.upgrades) {
     const u = UPGRADE_BY_ID[id];
     if (u && !(s.compliance?.[id] > 0)) for (const e of u.effects) apply(m, e);
@@ -460,10 +462,19 @@ export function genCap(s: GameState, g: GeneratorDef): number | null {
   return CAP_BASE + CAP_PER_RANK * Math.max(0, s.rank - (GEN_RANK[g.id] ?? 0));
 }
 
+/** Hoeveel plekken achter dijken (of ander beschermend gebouw) zijn er voor dit gebouw? */
+export function landCap(s: GameState, g: GeneratorDef): number | null {
+  return g.land ? g.land.base + g.land.per * (s.gens[g.land.by] ?? 0) : null;
+}
+export function landRoom(s: GameState, g: GeneratorDef): number {
+  const cap = landCap(s, g);
+  return cap === null ? Infinity : Math.max(0, cap - (s.gens[g.id] ?? 0));
+}
+
 export function hireRoom(s: GameState, g: GeneratorDef, m: Mods): number {
   if (!IN_LINE.has(g.id)) {
     const max = genCap(s, g);
-    return max === null ? Infinity : Math.max(0, max - (s.gens[g.id] ?? 0));
+    return Math.min(max === null ? Infinity : Math.max(0, max - (s.gens[g.id] ?? 0)), landRoom(s, g));
   }
   const cap = Math.max(yourSpan(s, m), directReports(s, m));
   const ok = (k: number) => directReports(s, m, g.id, k) <= cap;
@@ -498,12 +509,13 @@ export function bossRoom(s: GameState, id: string, m: Mods): number {
   return Math.max(0, Math.floor(bossSpan(boss, m) * (s.gens[boss] ?? 0) - used));
 }
 
-export type HireBlock = { kind: 'rank'; rank: number } | { kind: 'boss'; boss: string } | { kind: 'span' } | { kind: 'max'; max: number } | null;
+export type HireBlock = { kind: 'rank'; rank: number } | { kind: 'boss'; boss: string } | { kind: 'span' } | { kind: 'max'; max: number } | { kind: 'land'; by: string } | null;
 
 /** Waarom kun je (nu) niemand van dit type aannemen? */
 export function hireBlock(s: GameState, g: GeneratorDef, m: Mods): HireBlock {
   if (!rankAllows(s, g)) return { kind: 'rank', rank: GEN_RANK[g.id] };
   if (hireRoom(s, g, m) >= 1) return null;
+  if (g.land && landRoom(s, g) < 1) return { kind: 'land', by: g.land.by };
   const max = genCap(s, g);
   if (max !== null) return { kind: 'max', max };
   const boss = BOSS[g.id];

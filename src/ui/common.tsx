@@ -55,7 +55,8 @@ export function Bar({ value, max, label, kind }: { value: number; max: number; l
   const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
   return (
     <div className={`bar ${kind ?? ''}`}>
-      <div className="bar-fill" style={{ width: `${pct}%` }} />
+      {/* schuiven i.p.v. breedte animeren: geen layout per frame, de GPU doet het werk */}
+      <div className="bar-fill" style={{ transform: `translateX(${pct - 100}%)` }} />
       {label && <span className="bar-label">{label}</span>}
     </div>
   );

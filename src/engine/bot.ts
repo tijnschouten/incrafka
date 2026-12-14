@@ -12,7 +12,7 @@ import {
 } from './actions';
 import { canAfford, computeMods, computeRates, genCost, genVisible, hireRoom, kabinetGain, promotionCost, promotionPps, reorgGain, upgradeCost } from './formulas';
 import { tick } from './tick';
-import { bestOption } from './advice';
+import { archiveOptions, bestOption } from './advice';
 
 const ADVISED = new Set(['innovatie', 'klik', 'post', 'tool', 'autonomie']);
 import type { GameState } from './types';
@@ -97,9 +97,10 @@ export function createBot(opts: BotOptions = {}) {
     }
 
     // Archief-medewerkers betaal je met archief: geen afweging met paraafjes.
-    for (const g of GENERATORS) {
-      if (g.costRes !== 'archief' || !canBuyGen(s, g.id)) continue;
-      for (let k = 0; k < 20 && genCost(g, s.gens[g.id] ?? 0, 1, m) <= s.res.archief; k++) buyGen(s, g.id, m, 1);
+    // Steeds wat zich het snelst terugverdient in archief (zoals de ⭐ "beste voor je archief").
+    for (let k = 0; k < 40; k++) {
+      const a = archiveOptions(s, computeRates(s, m))[0];
+      if (!a || a.wait > 0 || !buyGen(s, a.id, m, 1)) break;
     }
     // De rest: steeds de beste keuze volgens het advies (zoals de ⭐ voor de speler); spaar als die nog niet kan.
     for (let k = 0; k < 8; k++) {

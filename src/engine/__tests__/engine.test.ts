@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { GEN_BY_ID } from '../../data/generators';
+import { DIJK_BASE, DIJKEN_PER_DELTA, FABRIEK_BOOST, GEN_BY_ID, POLDERS_PER_DIJK, POLDER_BASE } from '../../data/generators';
 import { SKILLS } from '../../data/skilltree';
 import { UPGRADES, UPGRADE_BY_ID } from '../../data/upgrades';
 import {
   handleMail, promote, spawnMail, startChallenge, tickInbox, delegateHires, canBuyGen, buyGen, buySkill, buyUpgrade, upgradeAvailable, upgradeState, kabinetswissel, reorganize, respec, stamp, startTender,
 } from '../actions';
-import { computeMods, firstReorgMoment, computeRates, delegatedTo, directReports, hireRoom, yourSpan, genCost, maxAffordable, milestoneCount, reorgGain, promotionPps, canPromote, productionBreakdown } from '../formulas';
+import { computeMods, firstReorgMoment, computeRates, delegatedTo, hireBlock, directReports, hireRoom, yourSpan, genCost, maxAffordable, milestoneCount, reorgGain, promotionPps, canPromote, productionBreakdown } from '../formulas';
 import { fmt } from '../format';
 import { evaluateOptions } from '../advice';
 import { canStillHire } from '../actions';
 import { deserialize, exportSave, hydrate, importSave, serialize } from '../save';
 import { COACH_STEPS, coachAllowed } from '../../ui/coachSteps';
-import { bestChoice, openTender } from '../../ui/best';
+import { bestArchiveBuy, bestChoice, openTender } from '../../ui/best';
 import { initialState } from '../state';
 import type { GameState } from '../types';
 import { tick } from '../tick';
@@ -230,6 +230,44 @@ describe('bureaus en postvak', () => {
     for (let i = 0; i < 4; i++) tick(s, 1, { rand: () => 0.99 });
     expect(s.challengeGoal).toBe(goal);
   });
+  it('archiefadvies kiest het gebouw dat zich het snelst terugverdient in archief', () => {
+    const s = initialState();
+    s.settings.introSeen = true;
+    s.phase = 4;
+    for (const id of ['archiefpolder', 'dossierdijk', 'formulierfabriek', 'deltawerk']) s.tenderDone[id] = true;
+    s.gens.archiefpolder = 21;
+    s.gens.dossierdijk = 3;
+    s.res.archief = s.resRun.archief = 56;
+    const r = computeRates(s);
+    const buy = bestArchiveBuy(s, r);
+    expect(buy?.id).not.toBe('archiefpolder'); // 21 polders: de duurste manier om archief te maken
+    expect(buy!.wait).toBe(0);
+    expect(buy!.payback).toBeGreaterThan(0);
+  });
+  it('archiefpolders passen alleen achter dijken, dijken alleen achter Deltawerken', () => {
+    const s = initialState();
+    s.phase = 4;
+    for (const id of ['archiefpolder', 'dossierdijk', 'formulierfabriek', 'deltawerk']) s.tenderDone[id] = true;
+    s.res.archief = s.resRun.archief = 1e9;
+    const m = computeMods(s);
+    expect(buyGen(s, 'archiefpolder', m, 100)).toBe(POLDER_BASE);
+    expect(hireBlock(s, GEN_BY_ID.archiefpolder, m)).toEqual({ kind: 'land', by: 'dossierdijk' });
+    expect(buyGen(s, 'dossierdijk', m, 1)).toBe(1);
+    expect(buyGen(s, 'archiefpolder', m, 100)).toBe(POLDERS_PER_DIJK);
+    expect(buyGen(s, 'dossierdijk', m, 100)).toBe(DIJK_BASE - 1);
+    expect(buyGen(s, 'deltawerk', m, 1)).toBe(1);
+    expect(buyGen(s, 'dossierdijk', m, 100)).toBe(DIJKEN_PER_DELTA);
+  });
+  it('de Formulierfabriek maakt zelf niets, maar vult je polders sneller', () => {
+    const s = initialState();
+    s.phase = 4;
+    s.gens.archiefpolder = 5;
+    const before = computeRates(s).genProd.archiefpolder;
+    s.gens.formulierfabriek = 2;
+    const r = computeRates(s);
+    expect(r.genProd.formulierfabriek).toBe(0);
+    expect(r.genProd.archiefpolder).toBeCloseTo(before * (1 + 2 * FABRIEK_BOOST), 9);
+  });
   it('nieuwe tool werkt pas na het compliance-traject', () => {
     const s = initialState();
     s.phase = 2;
@@ -358,7 +396,7 @@ describe('bureaus en postvak', () => {
     expect(buyGen(s, 'werkgroep', m, 1)).toBe(0);
     s.rank = 5;
     expect(buyGen(s, 'werkgroep', computeMods(s), 100)).toBe(10);
-    expect(hireRoom(s, GEN_BY_ID.archiefpolder, m)).toBe(Infinity); // archief blijft vrij
+    expect(hireRoom(s, GEN_BY_ID.deltawerk, m)).toBe(Infinity); // Deltawerken hebben geen maximum
   });
   it('de memo over de eerste reorganisatie komt alleen bij een loonde eerste keer', () => {
     const s = initialState();

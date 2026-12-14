@@ -37,16 +37,32 @@ export function Scene() {
     });
     let raf = 0;
     let last = performance.now();
+    // Zuinig tekenen: maten via ResizeObserver (geen geforceerde layout per frame),
+    // niet tekenen als de tekening buiten beeld is, en hooguit 30 beelden per seconde.
+    let W = 0;
+    let H = 0;
+    let visible = true;
+    const c0 = ref.current;
+    const ro = new ResizeObserver(([e]) => {
+      W = e.contentRect.width;
+      H = e.contentRect.height;
+    });
+    const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
+    if (c0) {
+      ro.observe(c0);
+      io.observe(c0);
+    }
+    const FRAME = 1000 / 30 - 2;
     const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      if (now - last < FRAME) return;
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       const c = ref.current;
       const { s, rates } = useGame.getState();
       // Verborgen (bv. ander scherm op mobiel): niet tekenen, anders worden maten negatief.
-      if (c && !document.hidden && c.clientWidth > 40 && c.clientHeight > 40) {
+      if (c && visible && !document.hidden && W > 40 && H > 40) {
         const dpr = window.devicePixelRatio || 1;
-        const W = c.clientWidth;
-        const H = c.clientHeight;
         if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
           c.width = Math.round(W * dpr);
           c.height = Math.round(H * dpr);
@@ -62,11 +78,12 @@ export function Scene() {
           /* een tekenfout mag de animatie niet stilzetten */
         }
       }
-      raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => {
       off();
+      ro.disconnect();
+      io.disconnect();
       cancelAnimationFrame(raf);
     };
   }, []);

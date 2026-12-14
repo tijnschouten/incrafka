@@ -13,6 +13,7 @@ import {
   genCap,
   genCost,
   genVisible,
+  landCap,
   hireBlock,
   milestoneCount,
   nextMilestone,
@@ -25,11 +26,11 @@ import {
   type Mods,
   type Rates,
 } from '../engine/formulas';
-import { fmt, fmtTime } from '../engine/format';
+import { fmt, fmtAreaShort, fmtTime } from '../engine/format';
 import type { GameState, GeneratorDef } from '../engine/types';
 import { actions } from '../store';
 import { ShareButton } from './Share';
-import { bestChoice } from './best';
+import { bestArchiveBuy, bestChoice } from './best';
 
 import { UPGRADES } from '../data/upgrades';
 import { uiBest, type Option } from '../engine/advice';
@@ -223,7 +224,8 @@ export function Generators({ go }: { go?: (tab: string) => void } = {}) {
         const gens = visible.filter((g) => g.phase === p);
         const total = gens.reduce((a, g) => a + (g.produces === 'paraaf' ? (rates.genProd[g.id] ?? 0) : 0), 0);
         const bc = bestChoice(s, rates);
-        const hasBest = bc?.kind === 'pick' && bc.pick.kind === 'gen' && gens.some((g) => g.id === (bc.pick as Option).id);
+        const archBest = bestArchiveBuy(s, rates);
+        const hasBest = (bc?.kind === 'pick' && bc.pick.kind === 'gen' && gens.some((g) => g.id === (bc.pick as Option).id)) || gens.some((g) => g.id === archBest?.id);
         return (
           <div key={p} className="gen-group">
             <button className="gen-group-head" onClick={() => setOpen({ ...open, [p]: !isOpen(p) })} aria-expanded={isOpen(p)}>
@@ -434,16 +436,19 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
   const d1 = advice.gain[g.id] ?? 0;
   const pct = rates.pps[g.produces] > 0 ? (d1 / rates.pps[g.produces]) * 100 : 0;
   const bc = bestChoice(s, rates);
-  const isBest = (bc?.kind === 'pick' && bc.pick.kind === 'gen' && bc.pick.id === g.id) || (bc?.kind === 'tender' && bc.id === g.id);
+  const arch = bestArchiveBuy(s, rates);
+  const isArchBest = arch?.id === g.id;
+  const isBest = (bc?.kind === 'pick' && bc.pick.kind === 'gen' && bc.pick.id === g.id) || (bc?.kind === 'tender' && bc.id === g.id) || isArchBest;
   const kids = CHILDREN[g.id];
   const boss = BOSS[g.id];
+  const protects = GENERATORS.filter((x) => x.land?.by === g.id && genVisible(s, x));
   // Hoeveel mensen gaan er van jou naar deze nieuwe leidinggevende?
   const freeKids = (kids ?? []).filter((k) => delegatedTo(s, k) && genVisible(s, GEN_BY_ID[k]));
   const takeover = kids ? Math.max(0, Math.min(bossSpan(g.id, m), kids.reduce((a, k) => a + (s.gens[k] ?? 0), 0) - bossSpan(g.id, m) * owned)) : 0;
 
   return (
     <div data-coach={`gen-${g.id}`} className={`gen phase${g.phase} ${needsTender ? 'tender' : ''} ${isBest ? 'best' : ''} ${block?.kind === 'rank' ? 'rank-locked' : ''}`} title={g.desc}>
-      {isBest && <div className="best-badge">{needsTender ? '⭐ Beste keuze' : '⭐ Beste koop'}</div>}
+      {isBest && <div className="best-badge">{isArchBest ? '⭐ Beste voor je archief' : needsTender ? '⭐ Beste keuze' : '⭐ Beste koop'}</div>}
       <div className="gen-icon">{g.icon}</div>
       <div className="gen-main">
         <div className="gen-title">
@@ -454,18 +459,39 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
           </span>
         </div>
         {owned === 0 && <div className="gen-desc">{g.desc}</div>}
-        <div className="gen-prod">
-          {RES_META[g.produces].icon} elk {g.produces === 'archief' ? <Amount res={g.produces} value={each} s={s} /> : fmt(each, n, true)}
-          /s
-          {owned > 0 && (
-            <>
-              {' '}
-              · totaal {g.produces === 'archief' ? <Amount res={g.produces} value={rates.genProd[g.id] ?? 0} s={s} /> : fmt(rates.genProd[g.id] ?? 0, n, true)}
-              /s
-            </>
-          )}
-          {milestoneCount(owned) > 0 && <span className="ms"> · ×{fmt(Math.pow(m.milestone, milestoneCount(owned)), n)}</span>}
-        </div>
+        {g.boosts ? (
+          <div className="gen-prod">
+            🏗️ Al je archiefgebouwen +{Math.round(g.boosts.pct * 100)}% per stuk
+            {owned > 0 && <> · nu +{Math.round(g.boosts.pct * owned * 100)}%</>}
+          </div>
+        ) : (
+          <div className="gen-prod">
+            {RES_META[g.produces].icon} elk {g.produces === 'archief' ? <Amount res={g.produces} value={each} s={s} /> : fmt(each, n, true)}
+            /s
+            {owned > 0 && (
+              <>
+                {' '}
+                · totaal {g.produces === 'archief' ? <Amount res={g.produces} value={rates.genProd[g.id] ?? 0} s={s} /> : fmt(rates.genProd[g.id] ?? 0, n, true)}
+                /s
+              </>
+            )}
+            {milestoneCount(owned) > 0 && <span className="ms"> · ×{fmt(Math.pow(m.milestone, milestoneCount(owned)), n)}</span>}
+          </div>
+        )}
+        {(g.land || protects.length > 0) && (
+          <div className="gen-org">
+            {g.land && (
+              <span>
+                {GEN_BY_ID[g.land.by].icon} {owned.toLocaleString('nl-NL')} / {landCap(s, g)!.toLocaleString('nl-NL')} plekken achter {GEN_BY_ID[g.land.by].plural.toLowerCase()}
+              </span>
+            )}
+            {protects.map((p) => (
+              <span key={p.id}>
+                🛡️ elk geeft plek aan {p.land!.per} {p.plural.toLowerCase()}
+              </span>
+            ))}
+          </div>
+        )}
         {(kids || boss) && (
           <div className="gen-org">
             {kids && (
@@ -496,6 +522,15 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
               <small>{fmtTime(tenderTime(g, m))} doorlooptijd</small>
             </button>
           )
+        ) : block?.kind === 'land' ? (
+          <button className="btn buy nodesk" disabled>
+            Geen plek vrij
+            <small>
+              {genVisible(s, GEN_BY_ID[block.by])
+                ? `bouw eerst meer ${GEN_BY_ID[block.by].plural.toLowerCase()}`
+                : `meer plek komt met ${GEN_BY_ID[block.by].plural.toLowerCase()} (later in deze fase)`}
+            </small>
+          </button>
         ) : block?.kind === 'boss' ? (
           <button className="btn buy nodesk" disabled>
             Geen begeleider vrij
@@ -522,9 +557,10 @@ function GenRow({ g, advice }: { g: GeneratorDef; advice: Advice }) {
               )}
               {d1 > 0 && (
                 <small className="gain">
-                  +{fmt(d1 * amt, n, true)}/s
+                  +{g.produces === 'archief' ? fmtAreaShort(d1 * amt, n) : fmt(d1 * amt, n, true)}/s
                   {pct >= 0.5 && pct * amt < 10000 ? ` (+${pct * amt < 10 ? (pct * amt).toFixed(1).replace('.', ',') : Math.round(pct * amt)}%)` : ''}
                   {freeKids.length > 0 && `, incl. ${Math.floor(bossSpan(g.id, m))} ${freeKids.length === 1 ? plural(freeKids[0]) : 'teamleden'}`}
+                  {res === 'archief' && ` · terug in ~${fmtTime(cost / d1)}`}
                 </small>
               )}
               <CostView cost={{ [res]: cost }} s={s} />
