@@ -397,6 +397,30 @@ describe('bureaus en postvak', () => {
     }
     expect(checked).toBeGreaterThan(10);
   });
+  it('een startbonus uit het Functiehuis krijg je meteen, niet pas na de volgende reorganisatie', () => {
+    const s = initialState();
+    s.sv = 10;
+    expect(buySkill(s, 'root')).toBe(true);
+    expect(buySkill(s, 'u1')).toBe(true); // Warme Overdracht: 8 stagiairs en 3 juniors
+    expect(s.gens.stagiair).toBe(8);
+    expect(s.gens.junior).toBe(3);
+    expect(s.upgrades.x_inwerk).toBe(true);
+  });
+  it('tools die alleen overleg/notulen/Kamerbrieven kosten kunnen ook het advies zijn', () => {
+    // Een echte stand uit de simulatie (na ~6 minuten): NotaBeter 3 kost alleen overleg en notulen.
+    const s = initialState();
+    s.phase = s.maxPhase = 2;
+    s.rank = 5;
+    s.gens = { junior: 51, stagiair: 63, senior: 33, nietmachine: 36, werkgroep: 15, teamleider: 9, stuurgroep: 8 } as GameState['gens'];
+    Object.assign(s.res, { paraaf: 3.07e6, overleg: 102_584, notulen: 10_970 });
+    for (const id of ['k_tweedestempel', 'k_inktkussen', 'x_inwerk', 'i_koffie', 'i_flexplek', 'o_assistent', 'p_1', 'i_postvak', 'pa_1', 'k_doorslag', 't_notabene_0', 'a_0', 'i_excel', 'i_agendatetris', 'p_2', 'a_1', 'o_plat', 'k_dubbel', 't_kantlijn_0', 'pa_2', 'i_synergie2', 't_notabene_1', 'i_synergie1'])
+      s.upgrades[id] = true;
+    for (const id of ['nietmachine', 'senior', 'teamleider', 'werkgroep', 'stuurgroep']) s.tenderDone[id] = true;
+    const opts = evaluateOptions(s, computeRates(s), { includeUnaffordable: true });
+    const tool = opts.find((o) => o.kind === 'upg' && UPGRADE_BY_ID[o.id].kind === 'tool' && !UPGRADE_BY_ID[o.id].cost.paraaf);
+    expect(tool).toBeDefined();
+    expect(tool!.wait).toBe(0);
+  });
   it('een tijdelijke boost telt niet mee voor de functie-eis', () => {
     const s = initialState();
     s.gens.stagiair = 10;

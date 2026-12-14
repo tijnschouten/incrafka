@@ -6,7 +6,7 @@ import { TOOL_LINES, UPGRADE_BY_ID } from '../data/upgrades';
 import {
   applyStartBoost, canBuyGen, delegateHires, setIncomePps, tickInbox, expireEvent, gain, reorganize, spawnEvent, startTender,
 } from './actions';
-import { computeMods, costRes, floorsNeeded, computeRates, genCost, genVisible, hireRoom, maxAffordable, reorgGain, type Mods, type Rates } from './formulas';
+import { computeMods, costRes, floorsNeeded, computeRates, genCost, genVisible, hireRoom, maxAffordable, reorgAdvice, reorgGain, type Mods, type Rates } from './formulas';
 import { notify } from './state';
 import type { GameState } from './types';
 import { RES_IDS } from './types';
@@ -139,8 +139,9 @@ function slowChecks(s: GameState, rates: Rates, elapsed = 0.5) {
   else s.autoBudget = 0;
 
   // Automatisch reorganiseren
-  if (m.autoReorg && s.settings.autoReorg && !s.activeChallenge && reorgGain(s, m) >= s.settings.autoReorgAt) {
-    reorganize(s);
+  // Alleen als het ook echt de moeite waard is (niet als het advies "nog even doorspelen" zegt).
+  if (m.autoReorg && s.settings.autoReorg && !s.activeChallenge && reorgGain(s, m) >= s.settings.autoReorgAt && reorgAdvice(s, rates).verdict !== 'wait') {
+    reorganize(s, true);
   }
 
   // Ambtsjubilea

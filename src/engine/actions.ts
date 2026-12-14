@@ -417,7 +417,7 @@ export function applyStartBoost(s: GameState) {
   for (const g of GENERATORS) if (g.phase <= 2) s.tenderDone[g.id] = true;
 }
 
-export function reorganize(s: GameState): number {
+export function reorganize(s: GameState, auto = false): number {
   const m = computeMods(s);
   const n = reorgGain(s, m);
   if (n <= 0) return 0;
@@ -427,7 +427,13 @@ export function reorganize(s: GameState): number {
   if (s.stats.bestRunTime === 0 || s.stats.runTime < s.stats.bestRunTime) s.stats.bestRunTime = s.stats.runTime;
   resetRun(s);
   const name = REORG_NAMES[(s.reorgs - 1) % REORG_NAMES.length];
-  notify(s, `Reorganisatie afgerond. Je afdeling heet nu "${name}". +${n} schaalverhogingen.`, 'info');
+  notify(
+    s,
+    auto
+      ? `Permanente reorganisatie: automatisch gereorganiseerd (+${n} schaalverhogingen). Je afdeling heet nu "${name}". Uitzetten of de drempel aanpassen: Loopbaan → Reorganisatie.`
+      : `Reorganisatie afgerond. Je afdeling heet nu "${name}". +${n} schaalverhogingen.`,
+    'info',
+  );
   return n;
 }
 
@@ -445,6 +451,8 @@ export function buySkill(s: GameState, id: string): boolean {
   if (!n || skillState(s, id, m) !== 'available' || s.sv < n.cost) return false;
   s.sv -= n.cost;
   s.skills[id] = true;
+  // Startbonussen (medewerkers, innovaties) krijg je meteen, niet pas na de volgende reorganisatie.
+  if (s.formatie <= 0) applySkillStart(s, computeMods(s));
   return true;
 }
 
@@ -482,6 +490,12 @@ export function buyMeta(s: GameState, id: string): boolean {
   if (!d || s.meta[id] || s.ca < d.cost) return false;
   s.ca -= d.cost;
   s.meta[id] = true;
+  // Ook hier: de voorsprong geldt meteen voor de lopende ronde.
+  if (s.formatie <= 0) {
+    const m = computeMods(s);
+    if (m.startBoost) applyStartBoost(s);
+    applySkillStart(s, m);
+  }
   return true;
 }
 

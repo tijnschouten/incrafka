@@ -21,6 +21,8 @@ import { bossSpan, computeMods, computeRates, costRes, delegatedTo, genCost, gen
 import type { GameState, ResId } from './types';
 
 export const HORIZON = 60;
+/** Hoe zwaar een seconde overleg/notulen/Kamerbrieven telt t.o.v. een seconde paraafjes (voor tools die alleen dat kosten). */
+const OTHER_WEIGHT = 0.25;
 /** Opties die minder dan dit deel van je inkomen toevoegen, laten we weg. */
 export const MIN_GAIN = 0.003;
 /** Innovaties in de boom (en de tools/autonomie) die het advies meeweegt. */
@@ -107,8 +109,15 @@ export function evaluateOptions(s: GameState, rates: Rates, opts: { clicks?: num
   for (const u of opts.gensOnly ? [] : UPGRADES) {
     if (!ADVICE_KINDS.has(u.kind) || !upgradeAvailable(s, u) || upgradeBlocked(s, u)) continue;
     const c = upgradeCost(u, m);
-    // Alleen innovaties die (vooral) paraafjes kosten: de rest heeft geen afweging met aannemen.
-    if (!c.paraaf || Object.keys(c).some((k) => k !== 'paraaf' && (c[k as ResId] ?? 0) > s.res[k as ResId])) continue;
+    // De andere grondstoffen (overleg, notulen, Kamerbrieven) moet je al hebben.
+    if (Object.keys(c).some((k) => k !== 'paraaf' && (c[k as ResId] ?? 0) > s.res[k as ResId])) continue;
+    // Kost het geen paraafjes (de meeste tools)? Dan geen afweging met aannemen: reken met wat het kost
+    // in tijd van die grondstof, omgerekend naar paraafjes en lager gewogen (je kunt er verder weinig mee).
+    const free = !c.paraaf;
+    let otherSecs = 0;
+    if (free) {
+      for (const k of Object.keys(c) as ResId[]) otherSecs = Math.max(otherSecs, (c[k] ?? 0) / Math.max(rates.pps[k], s.res[k] / 600, 1e-9));
+    }
     const sim = { ...s, upgrades: { ...s.upgrades, [u.id]: true } } as GameState;
     const mm = computeMods(sim);
     const after = computeRates(sim, mm);
@@ -120,7 +129,7 @@ export function evaluateOptions(s: GameState, rates: Rates, opts: { clicks?: num
       if (d > 0) extra[r] = d;
     }
     if (Object.keys(extra).length) dpps = Math.max(dpps, resourceGain(sim, mm, base, extra, clicks));
-    let cost = c.paraaf;
+    let cost = free ? Math.max(base, OTHER_WEIGHT * base * otherSecs) : c.paraaf!;
     // Meer begeleidingsruimte levert pas iets op als je die ruimte vult: reken met de beste collega
     // die erin past (en tel zijn salaris mee).
     if (u.effects.some((e) => e.t === 'span' || e.t === 'spanYou' || e.t === 'spanMult')) {
@@ -152,7 +161,7 @@ export function evaluateOptions(s: GameState, rates: Rates, opts: { clicks?: num
         cost += yc.paraaf;
       }
     }
-    push('upg', u.id, cost, dpps, c.paraaf);
+    push('upg', u.id, cost, dpps, free ? 0 : c.paraaf);
   }
   return out.sort((a, b) => a.score - b.score);
 }
