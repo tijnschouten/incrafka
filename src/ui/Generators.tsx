@@ -51,29 +51,67 @@ function procedureStep(g: GeneratorDef, done: number): string {
   return `${g.fte > 0 ? '📝 Werving' : '🇪🇺 Europese aanbesteding'}: ${st}…`;
 }
 
-/** Diepte in het organogram: aantal leidinggevenden boven je tot de top. */
-function depth(id: string): number {
-  let d = 0;
-  for (let b = BOSS[id]; b; b = BOSS[b]) d++;
-  return d;
+/** Dichtstbijzijnde leidinggevende die je echt in dienst hebt (anders rapporteren ze aan jou). */
+function ownedBoss(s: GameState, id: string): string | null {
+  for (let b = BOSS[id]; b; b = BOSS[b]) if ((s.gens[b] ?? 0) > 0) return b;
+  return null;
 }
 
-/** Overzicht van je hele organisatie, laag voor laag (ook wat je niet zelf aanneemt). */
-function Organogram() {
+/** Eén vakje in het organogram, met daaronder zijn eigen ondergeschikten. */
+function OrgNode({ id, kids }: { id: string; kids: Record<string, string[]> }) {
   const { s, rates } = useS();
+  const n = s.settings.notation;
+  const g = GEN_BY_ID[id];
+  const count = s.gens[id] ?? 0;
+  const boss = delegatedTo(s, id);
+  const sub = kids[id] ?? [];
+  return (
+    <li>
+      <div className={`oc-box p${g.phase} ${boss ? 'auto' : ''}`} title={boss ? `Worden zelf aangenomen door je ${plural(boss)}` : 'Neem je zelf aan'}>
+        <span className="oc-icon">{g.icon}</span>
+        <span className="oc-name">
+          <b>{fmt(count, n)}</b> {count === 1 ? lower(g) : plural(id)}
+        </span>
+        {(g.produces === 'paraaf' || boss) && (
+          <span className="oc-meta">
+            {g.produces === 'paraaf' && <span className="oc-prod">{fmt(rates.genProd[id] ?? 0, n, true)}/s</span>}
+            {boss && <span className="oc-auto">🤝 {bossRoom(s, id, rates.mods) > 0 ? 'werft' : 'zelfstandig'}</span>}
+          </span>
+        )}
+      </div>
+      {sub.length > 0 && (
+        <ul>
+          {sub.map((k) => (
+            <OrgNode key={k} id={k} kids={kids} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+/** Overzicht van je hele organisatie als organogram (ook wat je niet zelf aanneemt). */
+function Organogram() {
+  const { s } = useS();
   const n = s.settings.notation;
   const [open, setOpen] = useState(() => !window.matchMedia('(max-width: 860px)').matches);
   const owned = GENERATORS.filter((g) => (s.gens[g.id] ?? 0) > 0);
   if (!owned.length) return null;
   const line = owned.filter((g) => IN_LINE.has(g.id));
   const other = owned.filter((g) => !IN_LINE.has(g.id));
-  const levels = [...new Set(line.map((g) => depth(g.id)))].sort((a, b) => a - b);
+  // Boom van wat je in dienst hebt: wie geen leidinggevende heeft, valt direct onder jou.
+  const kids: Record<string, string[]> = { me: [] };
+  for (const g of line) (kids[ownedBoss(s, g.id) ?? 'me'] ??= []).push(g.id);
   const fte = owned.reduce((a, g) => a + (s.gens[g.id] ?? 0) * Math.max(1, g.fte), 0);
   const nDelegated = line.filter((g) => delegatedTo(s, g.id)).length;
+  const groups = [
+    { title: 'Overleg en programma', note: 'zelfsturend', items: other.filter((g) => g.produces !== 'archief') },
+    { title: 'Archief en kosmos', note: 'eigen terrein', items: other.filter((g) => g.produces === 'archief') },
+  ].filter((x) => x.items.length > 0);
   return (
     <div className="organogram">
       <button className="org-head" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <b>🏛️ Jouw organisatie</b>
+        <b>🏛️ Organogram</b>
         <span>
           {fte.toLocaleString('nl-NL')} fte
           {nDelegated > 0 && (
@@ -86,38 +124,41 @@ function Organogram() {
         </span>
       </button>
       {open && (
-        <div className="org-rows">
-          <div className="org-row" style={{ paddingLeft: 0 }}>
-            <span className="org-me">👤 Jij · {RANKS[s.rank].name}</span>
+        <>
+          <div className="oc-scroll">
+            <ul className="oc">
+              <li>
+                <div className="oc-box me">
+                  <span className="oc-icon">👤</span>
+                  <span className="oc-name">
+                    <b>Jij</b> · {RANKS[s.rank].name}
+                  </span>
+                </div>
+                {kids.me.length > 0 && (
+                  <ul>
+                    {kids.me.map((k) => (
+                      <OrgNode key={k} id={k} kids={kids} />
+                    ))}
+                  </ul>
+                )}
+              </li>
+            </ul>
           </div>
-          {levels.map((lv, i) => (
-            <div key={lv} className="org-row" style={{ paddingLeft: 10 + i * 14 }}>
-              <span className="org-branch">└</span>
-              {line
-                .filter((g) => depth(g.id) === lv)
-                .map((g) => {
-                  const boss = delegatedTo(s, g.id);
-                  return (
-                    <span key={g.id} className={`org-item ${boss ? 'auto' : ''}`} title={boss ? `Worden zelf aangenomen door je ${plural(boss)}` : 'Neem je zelf aan'}>
-                      {g.icon} {fmt(s.gens[g.id] ?? 0, n)} {(s.gens[g.id] ?? 0) === 1 ? lower(g) : plural(g.id)}
-                      {g.produces === 'paraaf' && <small> {fmt(rates.genProd[g.id] ?? 0, n, true)}/s</small>}
-                      {boss && <em> {bossRoom(s, g.id, rates.mods) > 0 ? '🤝 werft…' : '🤝 zelfstandig'}</em>}
-                    </span>
-                  );
-                })}
+          {groups.map((gr) => (
+            <div key={gr.title} className="oc-staff">
+              <div className="oc-staff-head">
+                {gr.title} <small>· {gr.note}</small>
+              </div>
+              <div className="oc-chips">
+                {gr.items.map((g) => (
+                  <span key={g.id} className={`oc-chip p${g.phase}`}>
+                    {g.icon} <b>{fmt(s.gens[g.id] ?? 0, n)}</b> {(s.gens[g.id] ?? 0) === 1 ? lower(g) : plural(g.id)}
+                  </span>
+                ))}
+              </div>
             </div>
           ))}
-          {other.length > 0 && (
-            <div className="org-row org-other">
-              <span className="org-branch">⋯</span>
-              {other.map((g) => (
-                <span key={g.id} className="org-item">
-                  {g.icon} {fmt(s.gens[g.id] ?? 0, n)} {(s.gens[g.id] ?? 0) === 1 ? lower(g) : plural(g.id)}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+        </>
       )}
     </div>
   );

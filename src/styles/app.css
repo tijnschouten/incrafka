@@ -706,14 +706,73 @@ body.reduced .phase-banner { animation: none; }
 .organogram { margin-bottom: 10px; border: 1px solid #c9d6e2; border-radius: 8px; background: #f5f8fb; font-size: 12px; }
 .org-head { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; align-items: baseline; padding: 7px 12px; cursor: pointer; font-size: 13px; }
 .org-head span { font-size: 11px; color: var(--ink-soft); }
-.org-rows { padding: 0 12px 8px; }
-.org-row { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; padding: 2px 0; }
-.org-me { font-weight: 700; color: #1d4f7c; }
-.org-branch { color: #9fb2c4; margin-right: -6px; }
-.org-item small { color: #2e7d4f; }
-.org-item.auto { color: var(--ink-soft); }
-.org-item em { font-style: normal; color: #2e7d4f; font-size: 11px; }
-.org-other { padding-top: 4px; margin-top: 2px; border-top: 1px dashed #d5dee7; }
+
+/* Organogram: vakjes met verbindingslijnen, van boven naar beneden. */
+.oc-scroll { overflow-x: auto; padding: 4px 8px 12px; }
+.oc, .oc ul { display: flex; justify-content: center; margin: 0; padding: 0; }
+/* breedte = inhoud; past het niet, dan links uitlijnen en scrollen i.p.v. aan beide kanten afsnijden */
+.oc { width: max-content; margin: 0 auto; }
+.oc ul { position: relative; padding-top: 12px; }
+.oc li { list-style: none; position: relative; display: flex; flex-direction: column; align-items: center; padding: 12px 2px 0; }
+.oc > li { padding-top: 0; }
+/* horizontale lijn boven elk vakje, met een verticaal stukje naar beneden */
+.oc ul > li::before, .oc ul > li::after { content: ''; position: absolute; top: 0; width: 50%; height: 12px; border-top: 2px solid #9fb2c4; }
+.oc ul > li::before { right: 50%; }
+.oc ul > li::after { left: 50%; border-left: 2px solid #9fb2c4; }
+.oc ul > li:first-child::before, .oc ul > li:last-child::after { border: 0; }
+.oc ul > li:last-child::before { border-right: 2px solid #9fb2c4; border-top-right-radius: 6px; }
+.oc ul > li:first-child::after { border-top-left-radius: 6px; }
+.oc ul > li:only-child::before { display: none; }
+.oc ul > li:only-child::after { border-top: 0; border-radius: 0; }
+/* verticale lijn van de leidinggevende naar beneden */
+.oc ul::before { content: ''; position: absolute; top: 0; left: 50%; height: 12px; border-left: 2px solid #9fb2c4; }
+
+.oc-box {
+  display: flex; align-items: center; gap: 6px; text-align: left; flex-wrap: wrap;
+  max-width: 140px; padding: 4px 7px; border-radius: 5px; background: #fff; font-size: 11px; line-height: 1.25;
+  border: 1px solid #c9d6e2; border-top: 3px solid #1d4f7c; box-shadow: 0 1px 2px rgba(31, 42, 58, 0.08);
+}
+.oc-icon { font-size: 15px; flex: none; }
+.oc-name { flex: 1 1 90px; min-width: 0; color: var(--ink-soft); }
+.oc-name b { color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; }
+.oc-meta { flex: 1 1 100%; display: flex; gap: 6px; justify-content: space-between; font-size: 10px; margin-top: -1px; }
+.oc-prod { color: #2e7d4f; font-weight: 600; }
+.oc-auto { color: var(--ink-soft); white-space: nowrap; }
+.oc-box.auto { background: #fafcfe; border-style: dashed; border-top-style: solid; }
+.oc-box.me { background: #1d4f7c; border-color: #1d4f7c; max-width: 240px; }
+.oc-box.me .oc-name, .oc-box.me .oc-name b { color: #fff; }
+.oc-box.p1 { border-top-color: #c9a227; }
+.oc-box.p2 { border-top-color: #3c9a63; }
+.oc-box.p3 { border-top-color: #2f6aa3; }
+.oc-box.p4 { border-top-color: #3d95c7; }
+.oc-box.p5 { border-top-color: #7b4fb0; }
+
+.oc-staff { padding: 6px 12px 8px; border-top: 1px dashed #d5dee7; }
+.oc-staff-head { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); margin-bottom: 4px; }
+.oc-staff-head small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.oc-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.oc-chip { background: #fff; border: 1px solid #d5dee7; border-left: 3px solid #9fb2c4; border-radius: 4px; padding: 2px 7px; white-space: nowrap; }
+.oc-chip.p2 { border-left-color: #3c9a63; }
+.oc-chip.p3 { border-left-color: #2f6aa3; }
+.oc-chip.p4 { border-left-color: #3d95c7; }
+.oc-chip.p5 { border-left-color: #7b4fb0; }
+
+/* Smal scherm: dezelfde boom, maar ingesprongen onder elkaar. */
+@media (max-width: 700px) {
+  .oc, .oc ul { display: block; width: auto; }
+  .oc ul { padding: 0 0 0 18px; }
+  .oc ul::before { display: none; }
+  .oc li { display: block; padding: 6px 0 0 0; }
+  .oc ul > li::before, .oc ul > li:first-child::before, .oc ul > li:last-child::before, .oc ul > li:only-child::before {
+    display: block; top: 20px; left: -12px; right: auto; width: 10px; height: 0; border: 0; border-top: 2px solid #9fb2c4; border-radius: 0;
+  }
+  .oc ul > li::after, .oc ul > li:first-child::after, .oc ul > li:last-child::after, .oc ul > li:only-child::after {
+    display: block; top: 0; bottom: 0; left: -12px; width: 0; height: auto; border: 0; border-left: 2px solid #9fb2c4; border-radius: 0;
+  }
+  .oc ul > li:last-child::after { bottom: auto; height: 21px; }
+  .oc-box { max-width: none; }
+  .oc-scroll { overflow-x: visible; }
+}
 .compliance { grid-column: 1 / -1; margin-top: 6px; }
 .compliance-label { font-size: 12px; color: #1d4f7c; font-weight: 700; margin-bottom: 2px; }
 .promote-phase { display: block; margin: 3px 0; padding: 2px 6px; border-radius: 4px; background: #f6c445; color: #3b2f1e; font-size: 11px; font-weight: 700; }
