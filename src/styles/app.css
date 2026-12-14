@@ -273,8 +273,6 @@ h3 { font-size: 15px; margin: 16px 0 8px; color: var(--ink-soft); }
 /* ── Prestige ─────────────────────────────────────────────────────── */
 .prestige-box { background: var(--paper); border: 1px solid var(--line); padding: 14px; border-radius: 6px; }
 .big-gain { font-family: var(--serif); font-size: 28px; font-weight: 800; color: var(--good); margin: 6px 0; }
-.auto-reorg { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
-.auto-reorg input[type='number'] { width: 90px; padding: 4px; }
 .stats-mini { margin-top: 10px; font-size: 12px; color: var(--ink-soft); }
 .challenges { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
 .challenge { border: 1px solid var(--line); background: var(--paper); border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }

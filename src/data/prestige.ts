@@ -15,7 +15,8 @@ export const METAS: MetaDef[] = [
   { id: 'm_coalitie', name: 'Coalitiebonus', desc: 'Alle productie × (1 + totaal aantal coalitieakkoorden).', cost: 2, effects: [{ t: 'caBonus' }] },
   { id: 'm_hervorming', name: 'Hervormingsagenda', desc: 'Schaalverhogingen 3×.', cost: 2, effects: [{ t: 'prestige', x: 3 }] },
   { id: 'm_tak', name: 'Extra Tak in het Functiehuis', desc: 'Ontgrendelt de tak "Kabinet" in het Functiehuis.', cost: 3, effects: [{ t: 'unlockBranch', branch: 'kabinet' }] },
-  { id: 'm_autoreorg', name: 'Permanente Reorganisatie', desc: 'Automatisch reorganiseren boven een instelbare drempel.', cost: 3, effects: [{ t: 'autobuy', what: 'reorg' }] },
+  // (Was eerst: automatisch reorganiseren. Dat voelde als een bug; zelfde id, zodat wie hem had de nieuwe versie krijgt.)
+  { id: 'm_autoreorg', name: 'Permanente Reorganisatie', desc: 'Schaalverhogingen 2×. De reorganisatie is nooit echt afgerond, dus er valt altijd iets te verhogen.', cost: 3, effects: [{ t: 'prestige', x: 2 }] },
   { id: 'm_lopend', name: 'Lopende Zaken', desc: 'Offline-voortgang tot 8 uur. Formatie wordt overgeslagen.', cost: 4, effects: [{ t: 'offline', hours: 8 }, { t: 'skipFormatie' }] },
   { id: 'm_autonoom', name: 'Kabinetsbrede Autonomie', desc: 'Afhankelijkheid −50%, vanaf de start.', cost: 4, effects: [{ t: 'dep', add: -50 }] },
   { id: 'm_mega', name: 'Megaministerie', desc: 'Alle productie 25×. Archief 2×.', cost: 8, effects: [{ t: 'all', x: 25 }, { t: 'res', res: 'archief', x: 2 }] },

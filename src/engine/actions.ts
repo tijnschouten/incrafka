@@ -417,7 +417,7 @@ export function applyStartBoost(s: GameState) {
   for (const g of GENERATORS) if (g.phase <= 2) s.tenderDone[g.id] = true;
 }
 
-export function reorganize(s: GameState, auto = false): number {
+export function reorganize(s: GameState): number {
   const m = computeMods(s);
   const n = reorgGain(s, m);
   if (n <= 0) return 0;
@@ -427,13 +427,7 @@ export function reorganize(s: GameState, auto = false): number {
   if (s.stats.bestRunTime === 0 || s.stats.runTime < s.stats.bestRunTime) s.stats.bestRunTime = s.stats.runTime;
   resetRun(s);
   const name = REORG_NAMES[(s.reorgs - 1) % REORG_NAMES.length];
-  notify(
-    s,
-    auto
-      ? `Permanente reorganisatie: automatisch gereorganiseerd (+${n} schaalverhogingen). Je afdeling heet nu "${name}". Uitzetten of de drempel aanpassen: Loopbaan → Reorganisatie.`
-      : `Reorganisatie afgerond. Je afdeling heet nu "${name}". +${n} schaalverhogingen.`,
-    'info',
-  );
+  notify(s, `Reorganisatie afgerond. Je afdeling heet nu "${name}". +${n} schaalverhogingen.`, 'info');
   return n;
 }
 

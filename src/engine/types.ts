@@ -28,7 +28,7 @@ export type Effect =
   | { t: 'resBoost'; x: number } // versterk resource -> paraaf multipliers
   | { t: 'milestone'; add: number } // mijlpaal-multiplier
   | { t: 'prestige'; x: number } // schaalverhogingen-opbrengst
-  | { t: 'autobuy'; what: 'gens' | 'upgrades' | 'reorg' }
+  | { t: 'autobuy'; what: 'gens' | 'upgrades' }
   | { t: 'offline'; hours: number }
   | { t: 'formBonus'; x: number }
   | { t: 'autonomyBonus' } // alles x (1 + autonomie%/50)
@@ -179,8 +179,6 @@ export interface Settings {
   buyAmount: number; // 1, 10, 100, -1 = max
   autobuyGens: boolean;
   autobuyUpgrades: boolean;
-  autoReorg: boolean;
-  autoReorgAt: number; // minimaal aantal schaalverhogingen
   reducedMotion: boolean;
   introSeen: boolean;
   avatar: Avatar;

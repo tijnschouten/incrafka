@@ -36,7 +36,6 @@ export interface Mods {
   prestige: number;
   autobuyGens: boolean;
   autobuyUpgrades: boolean;
-  autoReorg: boolean;
   offlineHours: number;
   formBonus: number;
   autonomyBonus: boolean;
@@ -66,7 +65,7 @@ function baseMods(): Mods {
     click: 1, clickPps: 0, cost: 1, toolCost: 1, autonomieCost: 1, innovCost: 1, syn: [], tender: 1, tenderAuto: false,
     depAdd: 0, noCut: false, noOutage: false, autoClick: 0, eventFreq: 1, eventPower: 1, eventAuto: false,
     notabene: 0.1, notabeneOn: false, luma: 0, resBoost: 1, milestone: 1.5, prestige: 1, autobuyGens: false,
-    autobuyUpgrades: false, autoReorg: false, offlineHours: 1, formBonus: 1, autonomyBonus: false, caBonus: false,
+    autobuyUpgrades: false, offlineHours: 1, formBonus: 1, autonomyBonus: false, caBonus: false,
     notulenRecursion: false, startBoost: false, startGens: {}, keepUpgrades: [], perUpgrade: 0, perRank: 1, perReorg: 0, skipFormatie: false, branches: new Set(['root', 'beleid', 'uitvoering', 'iv', 'autonomie']), tabLuma: false,
     spanAdd: 0, spanMult: 1, spanYou: 0, rankCost: 1, inboxRate: 1, inboxValue: 1, inboxAuto: 0,
   };
@@ -99,8 +98,7 @@ function apply(m: Mods, e: Effect) {
     case 'prestige': m.prestige *= e.x; break;
     case 'autobuy':
       if (e.what === 'gens') m.autobuyGens = true;
-      else if (e.what === 'upgrades') m.autobuyUpgrades = true;
-      else m.autoReorg = true;
+      else m.autobuyUpgrades = true;
       break;
     case 'offline': m.offlineHours = Math.max(m.offlineHours, e.hours); break;
     case 'formBonus': m.formBonus *= e.x; break;

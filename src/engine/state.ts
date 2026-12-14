@@ -72,7 +72,7 @@ export function initialState(): GameState {
     formatie: 0,
     ended: false,
     endSeen: false,
-    settings: { notation: 'nl', buyAmount: 1, autobuyGens: true, autobuyUpgrades: true, autoReorg: false, autoReorgAt: 100, reducedMotion: false, introSeen: false, sound: true, avatar: { skin: 0, hair: 1, style: 'kort', glasses: true }, jubileaSeenAt: 0 },
+    settings: { notation: 'nl', buyAmount: 1, autobuyGens: true, autobuyUpgrades: true, reducedMotion: false, introSeen: false, sound: true, avatar: { skin: 0, hair: 1, style: 'kort', glasses: true }, jubileaSeenAt: 0 },
     lastSaved: Date.now(),
     notices: [],
     noticeSeq: 0,

@@ -52,16 +52,6 @@ export function Reorganisatie() {
             </ConfirmButton>
           </>
         )}
-        {rates.mods.autoReorg && (
-          <div className="auto-reorg">
-            <label>
-              <input type="checkbox" checked={s.settings.autoReorg} onChange={(e) => actions.setting('autoReorg', e.target.checked)} /> Permanente reorganisatie
-              bij minimaal
-            </label>
-            <input type="number" min={1} value={s.settings.autoReorgAt} onChange={(e) => actions.setting('autoReorgAt', Math.max(1, Number(e.target.value) || 1))} />
-            schaalverhogingen
-          </div>
-        )}
       </div>
       <div className="stats-mini">
         Gereorganiseerd: {s.reorgs}× · snelste run: {s.stats.bestRunTime ? fmtTime(s.stats.bestRunTime) : '—'}

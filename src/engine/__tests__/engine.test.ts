@@ -421,6 +421,16 @@ describe('bureaus en postvak', () => {
     expect(tool).toBeDefined();
     expect(tool!.wait).toBe(0);
   });
+  it('Permanente Reorganisatie verdubbelt schaalverhogingen in plaats van zelf te reorganiseren', () => {
+    const s = initialState();
+    s.resRun.paraaf = s.res.paraaf = 1e14;
+    const before = reorgGain(s, computeMods(s));
+    s.meta.m_autoreorg = true;
+    expect(reorgGain(s, computeMods(s))).toBe(before * 2);
+    const reorgs = s.reorgs;
+    for (let i = 0; i < 20; i++) tick(s, 0.5);
+    expect(s.reorgs).toBe(reorgs); // niets gebeurt vanzelf
+  });
   it('een tijdelijke boost telt niet mee voor de functie-eis', () => {
     const s = initialState();
     s.gens.stagiair = 10;

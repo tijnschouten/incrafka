@@ -4,9 +4,9 @@ import { PHASES, phaseFor } from '../data/phases';
 import { CHALLENGE_BY_ID } from '../data/prestige';
 import { TOOL_LINES, UPGRADE_BY_ID } from '../data/upgrades';
 import {
-  applyStartBoost, canBuyGen, delegateHires, setIncomePps, tickInbox, expireEvent, gain, reorganize, spawnEvent, startTender,
+  applyStartBoost, canBuyGen, delegateHires, setIncomePps, tickInbox, expireEvent, gain, spawnEvent, startTender,
 } from './actions';
-import { computeMods, costRes, floorsNeeded, computeRates, genCost, genVisible, hireRoom, maxAffordable, reorgAdvice, reorgGain, type Mods, type Rates } from './formulas';
+import { computeMods, costRes, floorsNeeded, computeRates, genCost, genVisible, hireRoom, maxAffordable, type Mods, type Rates } from './formulas';
 import { notify } from './state';
 import type { GameState } from './types';
 import { RES_IDS } from './types';
@@ -137,12 +137,6 @@ function slowChecks(s: GameState, rates: Rates, elapsed = 0.5) {
   // Innovaties en promoties gaan nooit automatisch: dat zijn jouw keuzes.
   if (m.autobuyGens && s.settings.autobuyGens && s.formatie <= 0) vliegwielHires(s, m, rates, elapsed);
   else s.autoBudget = 0;
-
-  // Automatisch reorganiseren
-  // Alleen als het ook echt de moeite waard is (niet als het advies "nog even doorspelen" zegt).
-  if (m.autoReorg && s.settings.autoReorg && !s.activeChallenge && reorgGain(s, m) >= s.settings.autoReorgAt && reorgAdvice(s, rates).verdict !== 'wait') {
-    reorganize(s, true);
-  }
 
   // Ambtsjubilea
   for (const a of ACHIEVEMENTS) {
