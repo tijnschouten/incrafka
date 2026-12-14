@@ -105,7 +105,15 @@ const best = bestChoice(s, rates);
       tone: 'reorg',
       text: (
         <>
-          tijd voor een <b>reorganisatie</b>: +{best.adv.gain} schaalverhogingen, blijvend {fmtPct(best.adv.pct)} productie. Je begint opnieuw, maar gaat veel sneller.
+          {best.adv.verdict === 'go' ? (
+            <>
+              een <b>reorganisatie</b> loont nu: +{best.adv.gain} schaalverhogingen, blijvend {fmtPct(best.adv.pct)} productie. Je begint opnieuw, maar gaat veel sneller.
+            </>
+          ) : (
+            <>
+              je groei vlakt af: de volgende schaalverhoging duurt nog ~{fmtTime(best.adv.toNext)}. Een <b>reorganisatie</b> levert nu blijvend {fmtPct(best.adv.pct)} productie op.
+            </>
+          )}
         </>
       ),
       where: '📍 Loopbaan › Reorganisatie',

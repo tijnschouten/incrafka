@@ -3,7 +3,7 @@ import { GEN_BY_ID } from '../../data/generators';
 import { SKILLS } from '../../data/skilltree';
 import { UPGRADES, UPGRADE_BY_ID } from '../../data/upgrades';
 import {
-  handleMail, promote, spawnMail, tickInbox, delegateHires, canBuyGen, buyGen, buySkill, buyUpgrade, upgradeAvailable, upgradeState, kabinetswissel, reorganize, respec, stamp, startTender,
+  handleMail, promote, spawnMail, startChallenge, tickInbox, delegateHires, canBuyGen, buyGen, buySkill, buyUpgrade, upgradeAvailable, upgradeState, kabinetswissel, reorganize, respec, stamp, startTender,
 } from '../actions';
 import { computeMods, firstReorgMoment, computeRates, delegatedTo, directReports, hireRoom, yourSpan, genCost, maxAffordable, milestoneCount, reorgGain, promotionPps, canPromote, productionBreakdown } from '../formulas';
 import { fmt } from '../format';
@@ -187,6 +187,48 @@ describe('bureaus en postvak', () => {
     for (let i = 0; i < 10; i++) delegateHires(s, computeMods(s), 1, 1000);
     expect(s.gens.stagiair).toBe(3 * 4); // precies tot de span van de junioren
     expect(s.res.paraaf).toBe(before); // niet jouw budget
+  });
+  it('vacature van een overgedragen laag zet je team zelf uit, en Ambi raadt hem niet meer aan', () => {
+    const s = initialState();
+    s.res.paraaf = s.resRun.paraaf = 1e9;
+    s.rank = 5; // Afdelingshoofd: Nietmachine-operators vallen onder je seniors
+    s.gens.senior = 2;
+    expect(delegatedTo(s, 'nietmachine')).toBe('senior');
+    expect(s.tenderDone.nietmachine).toBeFalsy();
+    expect(openTender(s)).not.toBe('nietmachine');
+    const m = computeMods(s);
+    delegateHires(s, m, 1, 1000);
+    expect(s.tenderLeft.nietmachine).toBeGreaterThan(0);
+    for (let i = 0; i < 60; i++) tick(s, 1, { rand: () => 0.99 });
+    expect(s.tenderDone.nietmachine).toBe(true);
+    for (let i = 0; i < 10; i++) delegateHires(s, computeMods(s), 1, 1e5);
+    expect(s.gens.nietmachine ?? 0).toBeGreaterThan(0);
+  });
+  it('Ambi raadt reorganiseren alleen aan als het loont, niet zodra er niets te kopen is', () => {
+    const s = initialState();
+    s.settings.introSeen = true;
+    s.reorgs = 1;
+    s.svTotal = 100;
+    s.resRun.paraaf = 1e11; // +4 schaalverhogingen: ~3% bonus
+    expect(bestChoice(s, computeRates(s))?.kind).not.toBe('reorg');
+    s.svTotal = 10;
+    s.resRun.paraaf = 1e14; // +25 schaalverhogingen: ruim 80% bonus
+    expect(bestChoice(s, computeRates(s))?.kind).toBe('reorg');
+  });
+  it('bezuinigingsdoel schaalt mee met je beste ronde en staat vast bij de start', () => {
+    const s = initialState();
+    s.reorgs = 2;
+    s.stats.bestRun = 1e20;
+    s.resRun.paraaf = 1e12;
+    startChallenge(s, 'c_demissionair');
+    expect(s.activeChallenge).toBe(null); // pas vanaf de 3e reorganisatie
+    startChallenge(s, 'c_thuiswerk');
+    expect(s.activeChallenge).toBe('c_thuiswerk');
+    expect(s.challengeGoal).toBeCloseTo(10 ** 15.6, -14); // 0,78 × exponent 20
+    const goal = s.challengeGoal!;
+    s.stats.bestRun = 1e30; // doel schuift niet weg
+    for (let i = 0; i < 4; i++) tick(s, 1, { rand: () => 0.99 });
+    expect(s.challengeGoal).toBe(goal);
   });
   it('nieuwe tool werkt pas na het compliance-traject', () => {
     const s = initialState();

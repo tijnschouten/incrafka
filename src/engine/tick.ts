@@ -6,7 +6,7 @@ import { TOOL_LINES, UPGRADE_BY_ID } from '../data/upgrades';
 import {
   applyStartBoost, canBuyGen, delegateHires, setIncomePps, tickInbox, expireEvent, gain, spawnEvent, startTender,
 } from './actions';
-import { computeMods, costRes, floorsNeeded, computeRates, genCost, genVisible, hireRoom, maxAffordable, type Mods, type Rates } from './formulas';
+import { challengeGoal, computeMods, costRes, floorsNeeded, computeRates, genCost, genVisible, hireRoom, maxAffordable, type Mods, type Rates } from './formulas';
 import { notify } from './state';
 import type { GameState } from './types';
 import { RES_IDS } from './types';
@@ -118,7 +118,8 @@ function slowChecks(s: GameState, rates: Rates, elapsed = 0.5) {
   // Uitdaging voltooid?
   if (s.activeChallenge) {
     const c = CHALLENGE_BY_ID[s.activeChallenge];
-    if (c && s.resRun.paraaf >= c.goal) {
+    if (c && !s.challengeGoal) s.challengeGoal = challengeGoal(s, c); // oudere save: doel alsnog vastzetten
+    if (c && s.resRun.paraaf >= (s.challengeGoal ?? Infinity)) {
       s.challengeDone[c.id] = true;
       s.activeChallenge = null;
       notify(s, `Bezuinigingsronde "${c.name}" geslaagd! Beloning: ${c.rewardDesc}`, 'achievement');

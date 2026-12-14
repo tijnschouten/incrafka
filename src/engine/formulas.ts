@@ -3,7 +3,7 @@ import { CHALLENGE_BY_ID, META_BY_ID, REORG_MIN, REORG_SCALE } from '../data/pre
 import { SKILL_BY_ID } from '../data/skilltree';
 import { UPGRADE_BY_ID } from '../data/upgrades';
 import { backlogPenalty } from '../data/inbox';
-import type { Cost, Effect, GameState, GeneratorDef, ResId, UpgradeDef } from './types';
+import type { ChallengeDef, Cost, Effect, GameState, GeneratorDef, ResId, UpgradeDef } from './types';
 import { RES_IDS } from './types';
 import { BOSS, CHILDREN, GEN_RANK, IN_LINE, RANKS, SPAN, YOUR_SPAN } from '../data/hierarchy';
 
@@ -372,18 +372,27 @@ export function reorgAdvice(s: GameState, r: Rates): ReorgAdvice {
   const toNext = pps > 0 ? Math.max(0, nextReorgAt(s, r.mods) - s.resRun.paraaf) / pps : Infinity;
   let verdict: ReorgAdvice['verdict'] = 'none';
   if (gain > 0) {
-    if (s.svTotal === 0 || pct >= 50) verdict = 'go';
-    else if (toNext > Math.max(60, s.stats.runTime * 0.3)) verdict = 'slow';
+    // Loont: een flinke blijvende bonus (de eerste keer: genoeg punten voor het Functiehuis, of je groei staat stil).
+    const first = s.svTotal === 0;
+    if (first ? gain >= 3 || toNext > 300 : pct >= 50) verdict = 'go';
+    // Vlakt af: de volgende schaalverhoging laat lang op zich wachten en de bonus is de moeite waard.
+    else if (!first && pct >= 10 && toNext > Math.max(120, s.stats.runTime * 0.3)) verdict = 'slow';
     else verdict = 'wait';
   }
   return { gain, pct, toNext, verdict };
+}
+
+/** Doel van een bezuinigingsronde als je hem nu start: schaalt mee met je beste ronde tot nu toe. */
+export function challengeGoal(s: GameState, c: ChallengeDef): number {
+  const best = Math.max(s.stats.bestRun ?? 0, s.resRun.paraaf, 1e9);
+  return Number(Math.max(1e9, 10 ** c.goalExp(Math.log10(best))).toPrecision(2));
 }
 
 /** Moment voor de eenmalige uitleg bij je eerste reorganisatie: het levert genoeg op, of doorspelen gaat traag. */
 export function firstReorgMoment(s: GameState, r: Rates): boolean {
   if (s.reorgs > 0 || s.kabinetten > 0 || s.settings.reorgMemoSeen || !s.settings.introSeen) return false;
   const adv = reorgAdvice(s, r);
-  return adv.gain >= 3 || (adv.gain >= 1 && adv.toNext > 300);
+  return adv.verdict === 'go';
 }
 
 export function kabinetGain(s: GameState): number {

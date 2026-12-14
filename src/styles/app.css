@@ -68,16 +68,21 @@ h3 { font-size: 15px; margin: 16px 0 8px; color: var(--ink-soft); }
 .res-rate { font-size: 11px; color: var(--good); font-variant-numeric: tabular-nums; }
 .res-name { display: none; }
 .res-paraaf { border-color: var(--accent); }
-.dep { min-width: 190px; font-size: 11px; }
-.dep-label { color: var(--ink-soft); }
-.dep-bar { height: 8px; background: var(--paper-2); border-radius: 4px; overflow: hidden; margin: 3px 0; border: 1px solid var(--line); }
-.dep-fill { height: 100%; background: var(--stamp); transition: width 0.6s; }
+/* Afhankelijkheid MegaSoft: een vakje tussen de voorraden, met een dun balkje onderin. */
+.res-dep { position: relative; overflow: hidden; padding-bottom: 6px !important; }
+.res-dep .res-val small { font-size: 10px; font-weight: 600; color: var(--ink-soft); }
+.res-dep .res-rate { color: var(--stamp); }
+.dep.low .res-rate { color: var(--ink-soft); }
+.dep-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--paper-2); }
+.dep-fill { display: block; height: 100%; background: var(--stamp); transition: width 0.6s; }
 .dep.mid .dep-fill { background: var(--warn); }
 .dep.low .dep-fill { background: var(--good); }
 .buffs { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .buff { background: #e3f2e7; color: var(--good); border: 1px solid #b9dcc4; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
 .buff.bad { background: #fbe4e2; color: var(--stamp); border-color: #efbcb8; }
-.challenge-flag { background: var(--warn); color: white; padding: 3px 10px; border-radius: 4px; font-weight: 700; font-size: 12px; }
+.challenge-flag { background: var(--warn); color: white; padding: 3px 10px; border-radius: 4px; font-weight: 700; font-size: 12px; border: 0; cursor: pointer; font-family: inherit; white-space: nowrap; }
+.top .challenge-flag { position: absolute; right: 14px; top: calc(100% + 6px); z-index: 21; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+.challenge-flag:hover { filter: brightness(1.1); text-decoration: underline; }
 
 /* ── Layout ───────────────────────────────────────────────────────── */
 .main { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 18px; padding: 18px; position: relative; flex: 1; }
@@ -290,6 +295,28 @@ h3 { font-size: 15px; margin: 16px 0 8px; color: var(--ink-soft); }
 .spark { width: 100%; height: 120px; background: #f4f7fb; border: 1px solid #d3deea; border-radius: 6px; }
 .spark-line { fill: none; stroke: var(--accent-2); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .spark-area { fill: rgba(47, 111, 166, 0.12); }
+/* LAMA-grafiek: y-as met machten van tien, tijd op de x-as, aanwijzen voor de waarde. */
+.chart { display: grid; grid-template-columns: 70px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; column-gap: 6px; }
+.chart-y, .chart-plot { position: relative; }
+.chart-in { position: absolute; inset: 8px 0; }
+.chart-y span { position: absolute; right: 0; transform: translateY(-50%); font-size: 11px; color: var(--muted); white-space: nowrap; }
+.chart-plot { background: #f4f7fb; border: 1px solid #d3deea; border-radius: 6px; cursor: crosshair; touch-action: pan-y; }
+.chart-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.chart-grid { stroke: #dfe6ee; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart-marker { stroke: #8aa2bb; stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.chart-cross { stroke: var(--ink-soft); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart-flag { position: absolute; top: -6px; transform: translate(-50%, -50%); font-size: 12px; line-height: 1; cursor: help; }
+.chart-dot { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-2); border: 2px solid #fff; transform: translate(-50%, -50%); pointer-events: none; }
+.chart-tip { position: absolute; top: 0; transform: translateX(8px); background: var(--ink); color: #fff; border-radius: 6px; padding: 4px 8px; font-size: 12px; display: flex; flex-direction: column; white-space: nowrap; pointer-events: none; z-index: 2; }
+.chart-tip.left { transform: translateX(calc(-100% - 8px)); }
+.chart-tip small { font-size: 11px; opacity: 0.85; }
+.chart-x { grid-column: 2; display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); padding-top: 2px; }
+.kpi-trend.up { color: #b9f3c9; font-weight: 700; }
+.kpi-trend.down { color: #ffd2cc; font-weight: 700; }
+.kpis.small .kpi-value { font-size: 18px; }
+.luma-next { margin: 8px 0 4px; font-size: 12.5px; padding: 6px 10px; border: 1px dashed #b9c9da; border-radius: 6px; background: #f5f8fb; }
+.luma-multi { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.luma-mini-head { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 2px; }
 .spark-empty { padding: 30px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 6px; }
 .luma-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 800px) { .luma-cols { grid-template-columns: 1fr; } }
@@ -644,7 +671,18 @@ body.reduced .phase-banner { animation: none; }
   .res-val { font-size: 14px; white-space: nowrap; }
   .res-rate { white-space: nowrap; }
   .res-icon { font-size: 17px; }
-  .dep { min-width: 140px; }
+  .top { gap: 8px; }
+  .brand { min-width: 0; overflow: hidden; }
+  .phase-badge { max-width: 130px; padding: 3px 8px; }
+  .phase-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prod-goal { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+  .res { overflow: hidden; padding: 3px 6px; column-gap: 4px; grid-template-columns: auto minmax(0, 1fr); }
+  .brand > div:not(.seal) { max-width: 175px; }
+  .res-dep .res-val small { display: none; }
+  .res-val, .res-rate { overflow: hidden; text-overflow: ellipsis; }
+  .res-val { font-size: 13px; }
+  .res-rate { font-size: 10.5px; }
+  .res-icon { font-size: 15px; }
 }
 .pasfoto { display: flex; gap: 14px; align-items: flex-start; padding: 10px; border: 1px dashed #b9ae95; border-radius: 8px; background: #fbf8ef; margin: 8px 0 12px; }
 .pasfoto-canvas { border-radius: 6px; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.2); flex: none; }
@@ -682,8 +720,8 @@ body.reduced .phase-banner { animation: none; }
 .top .buff { box-shadow: 0 2px 6px rgba(0,0,0,0.12); white-space: nowrap; }
 .top .resources { flex: 0 1 auto; }
 .top .brand { min-width: 0; flex: 0 1 auto; }
-.top .phase-badge, .top .dep { flex: none; }
-.top .dep { margin-left: auto; }
+.top .phase-badge { flex: none; }
+.top .resources { margin-left: auto; }
 
 /* Smalle schermen (telefoon): alles onder elkaar, nooit horizontaal scrollen */
 html, body { overflow-x: hidden; }
@@ -691,12 +729,10 @@ html, body { overflow-x: hidden; }
 @media (max-width: 860px) {
   .top { flex-wrap: wrap; gap: 4px 10px; position: sticky; padding: 6px 10px; }
   .top .resources { flex-wrap: nowrap; order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .top .dep { margin-left: 0; min-width: 0; flex: 1 1 120px; }
   .brand > div { max-width: none; }
   .main { padding: 10px 10px 80px; gap: 12px; }
   .left { position: static; max-height: none; overflow: visible; min-width: 0; padding-right: 0; }
   .main > * { min-width: 0; }
-  .top .dep { order: 4; }
   .top .mute { position: absolute; top: 8px; right: 8px; }
   .brand { padding-right: 34px; }
   .doelen { grid-template-columns: 1fr; }
@@ -816,10 +852,6 @@ body.phase-5 .archive-progress h3 { color: #1d4f7c; }
 @media (max-width: 860px) { .prod { order: 2; min-width: 0; flex: 1 1 auto; flex-direction: row; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 4px 10px; } .prod-val { font-size: 17px; } }
 .best-pick.promo { background: #e6eef7; border-color: #9fb9d6; }
 @media (max-width: 860px) {
-  .top .dep { display: flex; align-items: center; gap: 8px; }
-  .top .dep .dep-label { font-size: 10.5px; white-space: nowrap; }
-  .top .dep .dep-bar { flex: 1; margin: 0; }
-  .top .dep .dep-val { font-size: 10.5px; white-space: nowrap; }
 }
 .best-pick.reorg { background: #efe8f7; border-color: #b9a3d6; }
 
@@ -948,6 +980,12 @@ body { font-variant-numeric: tabular-nums; }
 .badge.count { min-width: 18px; text-align: center; box-sizing: border-box; }
 @media (max-width: 600px) { .gen-buy { width: auto; } .gen-buy > .btn, .gen-buy .buy-col > .btn.buy, .gen-buy .tender-progress { min-height: 64px; } }
 @media (max-width: 860px) { .prod { min-width: 0; } .res { min-width: 118px; } }
+/* Smallere desktops: de vakjes delen de ruimte, allemaal even breed (stabiel, en vijf voorraden + MegaSoft passen op 1280). */
+@media (min-width: 861px) and (max-width: 1500px) {
+  .top .resources { flex: 1 1 auto; }
+  .top .res { min-width: 0; flex: 1 1 0; max-width: 150px; }
+}
+@media (min-width: 861px) and (max-width: 1200px) { .top .brand > div:not(.seal) { display: none; } }
 .gen-buy .tender-progress { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 
 /* Leesbare knoppen op donkere ballonnen */

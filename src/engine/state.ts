@@ -58,7 +58,7 @@ export function initialState(): GameState {
     bezwaren: 0,
     stats: {
       clicks: 0, forms: 0, playTime: 0, runTime: 0, eventsClicked: 0, tendersDone: 0,
-      kantlijnStamps: 0, outagesSurvived: 0, ticketsFiled: 0, bestRunTime: 0,
+      kantlijnStamps: 0, outagesSurvived: 0, ticketsFiled: 0, bestRunTime: 0, bestRun: 0,
       mailHandled: 0, mailWrong: 0, floorsBuilt: 0, promotions: 0, bestFlow: 0, doorgestroomd: 0,
     },
     form: { type: 0, boxes: 1, filled: 0, serial: 1 },

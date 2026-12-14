@@ -1,5 +1,5 @@
 import { CHALLENGES, CHALLENGE_BY_ID, METAS, REORG_MIN } from '../data/prestige';
-import { kabinetGain, nextReorgAt, reorgAdvice, reorgGain } from '../engine/formulas';
+import { challengeGoal, kabinetGain, nextReorgAt, reorgAdvice, reorgGain } from '../engine/formulas';
 import { fmt, fmtTime } from '../engine/format';
 import { actions } from '../store';
 import { Bar, ConfirmButton, Panel, useS } from './common';
@@ -41,8 +41,8 @@ export function Reorganisatie() {
               )}
               {adv.verdict === 'wait' && (
                 <>
-                  <b>⏳ Nog even doorspelen.</b> Nu zou je bonus maar {Math.round(adv.pct)}% stijgen, en over ~{fmtTime(adv.toNext)} komt er alweer
-                  een schaalverhoging bij.
+                  <b>⏳ Nog even doorspelen.</b> Nu zou je bonus maar {Math.round(adv.pct)}% stijgen,{' '}
+                  {adv.toNext < 60 ? 'en je verdient er in rap tempo schaalverhogingen bij.' : <>en over ~{fmtTime(adv.toNext)} komt er alweer een schaalverhoging bij.</>}
                 </>
               )}
             </div>
@@ -67,13 +67,14 @@ export function Bezuinigingen() {
   return (
     <Panel title="Bezuinigingsrondes" sub="Taakstelling! Lukt het met minder? Natuurlijk lukt het met minder.">
       <p className="hint">
-        Een bezuinigingsronde start een nieuwe run (met reorganisatie-opbrengst) onder strenge voorwaarden. Haal het doel en verdien een
-        permanente beloning.
+        Een bezuinigingsronde is een reorganisatie (je krijgt je schaalverhogingen) waarna je een ronde speelt onder strenge voorwaarden.
+        Haal het doel en verdien een permanente beloning. Het doel schaalt mee met je beste ronde tot nu toe. Lukt het niet? Afbreken mag
+        altijd: de beperking vervalt en je speelt gewoon verder.
       </p>
       {active && (
         <div className="challenge active">
           <b>Actief: {active.name}</b>
-          <Bar value={s.resRun.paraaf} max={active.goal} label={`${fmt(s.resRun.paraaf, n)} / ${fmt(active.goal, n)} paraafjes`} />
+          <Bar value={s.resRun.paraaf} max={s.challengeGoal ?? Infinity} label={`${fmt(s.resRun.paraaf, n)} / ${fmt(s.challengeGoal ?? 0, n)} paraafjes`} />
           <ConfirmButton className="btn" onConfirm={actions.abandonChallenge} confirmText="Ja, stoppen (geen beloning)">
             Bezuinigingsronde afbreken
           </ConfirmButton>
@@ -82,14 +83,17 @@ export function Bezuinigingen() {
       <div className="challenges">
         {CHALLENGES.map((c) => {
           const done = !!s.challengeDone[c.id];
+          const locked = s.reorgs < (c.minReorgs ?? 0);
           return (
             <div key={c.id} className={`challenge ${done ? 'done' : ''}`}>
               <div className="ch-head">
                 <b>{c.name}</b> {done && <span className="badge">✓ geslaagd</span>}
               </div>
               <div>{c.desc}</div>
-              <div className="ch-goal">Doel: {fmt(c.goal, n)} paraafjes · Beloning: {c.rewardDesc}</div>
-              {!done && !active && (
+              <div className="ch-goal">
+                {done ? 'Doel gehaald' : locked ? `Vanaf je ${c.minReorgs}e reorganisatie` : `Doel: ${fmt(challengeGoal(s, c), n)} paraafjes`} · Beloning: {c.rewardDesc}
+              </div>
+              {!done && !active && !locked && (
                 <ConfirmButton className="btn" onConfirm={() => actions.startChallenge(c.id)} confirmText="Ja, start (run begint opnieuw)">
                   Starten
                 </ConfirmButton>

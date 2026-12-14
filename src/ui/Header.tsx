@@ -2,6 +2,7 @@ import { actions, useGame } from '../store';
 import { canPromote, productionBreakdown, promotionPps } from '../engine/formulas';
 import { useState } from 'react';
 import { RANKS } from '../data/hierarchy';
+import { CHALLENGE_BY_ID } from '../data/prestige';
 import { PHASES } from '../data/phases';
 import { fmt, fmtArea, fmtAreaShort, fmtShort } from '../engine/format';
 import { RES_IDS } from '../engine/types';
@@ -40,23 +41,26 @@ export function Header() {
             <span className="res-icon">{RES_META[r].icon}</span>
             <span className="res-val">{r === 'archief' ? fmtAreaShort(s.res[r], n) : fmtShort(s.res[r], n)}</span>
             <span className="res-rate">
-              {r === 'archief' ? `+${fmtShort(rates.pps[r] * 1e6, n)} m²/s` : `+${fmtShort(rates.pps[r] + (r === 'paraaf' ? rates.mods.autoClick * rates.clickValue : 0), n, true)}/s`}
+              {r === 'archief' ? `+${rates.pps[r] >= 0.1 ? `${fmtShort(rates.pps[r], n, true)} km²` : `${fmtShort(rates.pps[r] * 1e6, n)} m²`}/s` : `+${fmtShort(rates.pps[r] + (r === 'paraaf' ? rates.mods.autoClick * rates.clickValue : 0), n, true)}/s`}
             </span>
             <span className="res-name">{RES_META[r].name}</span>
           </div>
         ))}
+        {showDep && (
+          // Afhankelijkheid als vakje tussen de voorraden: zo past de bovenbalk ook met vijf voorraden op 1280 pixels.
+          <div
+            className={`res res-dep dep ${rates.dep > 60 ? 'high' : rates.dep > 20 ? 'mid' : 'low'}`}
+            title={`Afhankelijkheid van MegaSoft Kantoor 365: ${rates.dep}%. Licentieafdracht: ${Math.round(rates.cut * 100)}% van je productie. Hoe hoger, hoe meer afdracht en storingen.`}
+          >
+            <span className="res-icon">☁️</span>
+            <span className="res-val">{rates.dep}% <small>MegaSoft</small></span>
+            <span className="res-rate">afdracht {Math.round(rates.cut * 100)}%</span>
+            <span className="dep-bar" aria-hidden>
+              <span className="dep-fill" style={{ width: `${rates.dep}%` }} />
+            </span>
+          </div>
+        )}
       </div>
-      {showDep && (
-        <div className={`dep ${rates.dep > 60 ? 'high' : rates.dep > 20 ? 'mid' : 'low'}`} title="Afhankelijkheid van MegaSoft Kantoor 365. Hoe hoger, hoe meer licentieafdracht en storingen.">
-          <div className="dep-label">Afhankelijkheid MegaSoft</div>
-          <div className="dep-bar">
-            <div className="dep-fill" style={{ width: `${rates.dep}%` }} />
-          </div>
-          <div className="dep-val">
-            {rates.dep}% · afdracht {Math.round(rates.cut * 100)}%
-          </div>
-        </div>
-      )}
       {s.buffs.length > 0 && (
         <div className="buffs">
           {s.buffs.map((b, i) => (
@@ -66,7 +70,11 @@ export function Header() {
           ))}
         </div>
       )}
-      {s.activeChallenge && <div className="challenge-flag">Bezuinigingsronde actief</div>}
+      {s.activeChallenge && (
+        <button className="challenge-flag" title="Naar je bezuinigingsronde (daar kun je hem ook afbreken)" onClick={() => (location.hash = 'bezuinigingen')}>
+          ✂️ {CHALLENGE_BY_ID[s.activeChallenge]?.name}: {fmtShort(s.resRun.paraaf, s.settings.notation)} / {fmtShort(s.challengeGoal ?? 0, s.settings.notation)}
+        </button>
+      )}
       <button className="mute" title={s.settings.sound ? 'Geluid uit' : 'Geluid aan'} onClick={() => actions.setting('sound', !s.settings.sound)}>
         {s.settings.sound ? '🔊' : '🔇'}
       </button>

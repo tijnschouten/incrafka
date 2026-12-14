@@ -22,12 +22,13 @@ export const METAS: MetaDef[] = [
   { id: 'm_mega', name: 'Megaministerie', desc: 'Alle productie 25×. Archief 2×.', cost: 8, effects: [{ t: 'all', x: 25 }, { t: 'res', res: 'archief', x: 2 }] },
 ];
 
+// Doelen schalen mee met je beste ronde, per ronde afgesteld met de testbot: meestal 3 à 9 minuten, vroeg én laat.
 export const CHALLENGES: ChallengeDef[] = [
-  { id: 'c_demissionair', name: 'Demissionair', desc: 'Geen nieuwe innovaties, tools of autonomie-stappen. Alleen lopende zaken.', goal: 1e11, rewardDesc: 'Alle productie 2×.', reward: [{ t: 'all', x: 2 }] },
-  { id: 'c_kaasschaaf', name: 'Kaasschaaf', desc: 'Alle productie gehalveerd. Daarna nog eens gehalveerd.', goal: 1e12, rewardDesc: 'Mijlpalen ×2 i.p.v. ×1,5.', reward: [{ t: 'milestone', add: 0.5 }] },
-  { id: 'c_thuiswerk', name: 'Thuiswerkdag', desc: 'Geen overleggen. Iedereen staat op mute.', goal: 1e11, rewardDesc: 'Overleg 5×, notulen 5×.', reward: [{ t: 'res', res: 'overleg', x: 5 }, { t: 'notabene', x: 5 }] },
-  { id: 'c_papierloos', name: 'Papierloos Werken', desc: 'Stempelen werkt niet. Ook Kanttekening niet. Alles moet digitaal, maar dat werkt nog niet.', goal: 1e11, rewardDesc: 'Stempels leveren extra 5% van paraafjes/s. Kanttekening-AI +20 stempels/s.', reward: [{ t: 'clickPps', pct: 0.05 }, { t: 'autoClick', perSec: 20 }] },
-  { id: 'c_vendorlock', name: 'Vendor Lock-in', desc: 'Afhankelijkheid zit vast op 100%. MegaSoft rekent dubbel, ook als je zelf host (dat is lock-in).', goal: 1e12, rewardDesc: 'Afhankelijkheid permanent −15%. Alle productie 1,5×.', reward: [{ t: 'dep', add: -15 }, { t: 'all', x: 1.5 }] },
+  { id: 'c_demissionair', name: 'Demissionair', desc: 'Geen nieuwe innovaties, tools of autonomie-stappen. Alleen lopende zaken.', goalExp: (e) => Math.min(0.7 * e, 19.5), minReorgs: 3, rewardDesc: 'Alle productie 2×.', reward: [{ t: 'all', x: 2 }] },
+  { id: 'c_kaasschaaf', name: 'Kaasschaaf', desc: 'Alle productie gehalveerd. Daarna nog eens gehalveerd.', goalExp: (e) => 0.95 * e, rewardDesc: 'Mijlpalen ×2 i.p.v. ×1,5.', reward: [{ t: 'milestone', add: 0.5 }] },
+  { id: 'c_thuiswerk', name: 'Thuiswerkdag', desc: 'Geen overleggen. Iedereen staat op mute.', goalExp: (e) => Math.min(0.78 * e, 22.5), rewardDesc: 'Overleg 5×, notulen 5×.', reward: [{ t: 'res', res: 'overleg', x: 5 }, { t: 'notabene', x: 5 }] },
+  { id: 'c_papierloos', name: 'Papierloos Werken', desc: 'Stempelen werkt niet. Ook Kanttekening niet. Alles moet digitaal, maar dat werkt nog niet.', goalExp: (e) => e + 1, rewardDesc: 'Stempels leveren extra 5% van paraafjes/s. Kanttekening-AI +20 stempels/s.', reward: [{ t: 'clickPps', pct: 0.05 }, { t: 'autoClick', perSec: 20 }] },
+  { id: 'c_vendorlock', name: 'Vendor Lock-in', desc: 'Afhankelijkheid zit vast op 100%. MegaSoft rekent dubbel, ook als je zelf host (dat is lock-in).', goalExp: (e) => e + 0.5, rewardDesc: 'Afhankelijkheid permanent −15%. Alle productie 1,5×.', reward: [{ t: 'dep', add: -15 }, { t: 'all', x: 1.5 }] },
 ];
 
 export const CHALLENGE_BY_ID: Record<string, ChallengeDef> = Object.fromEntries(CHALLENGES.map((c) => [c.id, c]));

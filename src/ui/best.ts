@@ -2,7 +2,7 @@ import { RANKS } from '../data/hierarchy';
 import { UPGRADES, UPGRADE_BY_ID } from '../data/upgrades';
 import { upgradeAvailable } from '../engine/actions';
 import { cachedOptions, type Option } from '../engine/advice';
-import { canAfford, canPromote, genVisible, rankAllows, reorgAdvice, upgradeCost, type Rates, type ReorgAdvice } from '../engine/formulas';
+import { canAfford, canPromote, delegatedTo, genVisible, rankAllows, reorgAdvice, upgradeCost, type Rates, type ReorgAdvice } from '../engine/formulas';
 import { GENERATORS } from '../data/generators';
 import type { GameState, UpgradeDef } from '../engine/types';
 
@@ -29,10 +29,13 @@ export function bestChoice(s: GameState, rates: Rates): BestChoice {
     RANKS[s.rank + 1] &&
     UPGRADES.find((u) => u.effects.some((e) => e.t === 'rankCost') && upgradeAvailable(s, u) && upgradeTabOpen(s, u.id) && canAfford(s, upgradeCost(u, rates.mods)));
   if (career) return { kind: 'career', upg: career };
+  // Reorganiseren alleen als het echt loont (zelfde oordeel als op het tabblad Reorganisatie):
+  // een flinke bonus gaat voor een aankoop, een afvlakkende groei alleen als er niets beters te kopen is.
+  const adv = reorgAdvice(s, rates);
+  if (adv.verdict === 'go') return { kind: 'reorg', adv };
   const pick = stablePick(s, rates);
   if (pick) return { kind: 'pick', pick };
-  const adv = reorgAdvice(s, rates);
-  return adv.gain > 0 ? { kind: 'reorg', adv } : null;
+  return adv.verdict === 'slow' ? { kind: 'reorg', adv } : null;
 }
 
 /** Wanneer de tabbladen met innovaties verschijnen (gedeeld met de navigatie, zodat Ambi niets aanraadt wat je nog niet ziet). */
@@ -74,7 +77,7 @@ export function stablePick(s: GameState, rates: Rates): Option | null {
 /** Een functie waarvoor je nu een vacature kunt uitzetten (nog niet gestart). */
 export function openTender(s: GameState): string | null {
   if (s.formatie > 0) return null;
-  const g = GENERATORS.find((g) => g.tender > 0 && !s.tenderDone[g.id] && s.tenderLeft[g.id] === undefined && genVisible(s, g) && rankAllows(s, g));
+  const g = GENERATORS.find((g) => g.tender > 0 && !s.tenderDone[g.id] && s.tenderLeft[g.id] === undefined && !delegatedTo(s, g.id) && genVisible(s, g) && rankAllows(s, g));
   return g?.id ?? null;
 }
 

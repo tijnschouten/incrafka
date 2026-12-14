@@ -19,6 +19,12 @@ export const DEBUG = params.has('debug') || import.meta.env.DEV;
 export interface HistoryPoint {
   t: number;
   pps: number;
+  /** Productie per seconde van de andere resources (voor de kleine grafieken in LAMA). */
+  res: Record<ResId, number>;
+  reorgs: number;
+  kab: number;
+  rank: number;
+  phase: number;
 }
 
 interface Store {
@@ -133,7 +139,7 @@ function loop() {
   if (histAcc >= 5) {
     histAcc = 0;
     const h = st.history.length > 240 ? st.history.slice(-240) : st.history.slice();
-    h.push({ t: st.s.stats.playTime, pps: rates.pps.paraaf });
+    h.push({ t: st.s.stats.playTime, pps: rates.pps.paraaf, res: { ...rates.pps }, reorgs: st.s.reorgs, kab: st.s.kabinetten, rank: st.s.rank, phase: st.s.phase });
     useGame.setState({ history: h });
   }
   if (renderAcc >= 0.1 * SPEED) {

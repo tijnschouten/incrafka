@@ -8,6 +8,7 @@ import {
   canAfford, canPromote, computeMods, costRes, hireRoom, promotionCost, rankAllows, computeRates, genCost, genVisible, kabinetGain, maxAffordable, reorgGain, tenderTime, upgradeCost,
   type Mods, type Rates,
   bossRoom,
+  challengeGoal,
   complianceTime,
   delegatedTo,
 } from './formulas';
@@ -104,7 +105,12 @@ export const TEAM_BUDGET_SHARE = 0.25;
  *  niet jouw probleem. Telt nooit mee in jouw span. */
 export function delegateHires(s: GameState, m: Mods, dt = 0.5, pps = 0): void {
   if (s.formatie > 0) return;
-  const todo = GENERATORS.filter((g) => delegatedTo(s, g.id) && genVisible(s, g) && (g.tender === 0 || s.tenderDone[g.id]) && bossRoom(s, g.id, m) > 0);
+  // Een vacature voor een laag die je al hebt overgedragen zet je team zelf uit (jij ziet die laag niet meer).
+  for (const g of GENERATORS) if (g.tender > 0 && delegatedTo(s, g.id)) startTender(s, g.id, m);
+  // Wie het meeste oplevert eerst: anders vullen de goedkoopste collega's alle plekken onder een leidinggevende.
+  const todo = GENERATORS.filter((g) => delegatedTo(s, g.id) && genVisible(s, g) && (g.tender === 0 || s.tenderDone[g.id]) && bossRoom(s, g.id, m) > 0).sort(
+    (a, b) => b.baseProd - a.baseProd,
+  );
   if (!todo.length) {
     s.teamBudget = 0; // niets te doen: niet oppotten
     return;
@@ -378,6 +384,7 @@ export function expireEvent(s: GameState, rates: Rates) {
 
 // ── Prestige ───────────────────────────────────────────────────────────
 export function resetRun(s: GameState, m?: Mods) {
+  s.stats.bestRun = Math.max(s.stats.bestRun ?? 0, s.resRun.paraaf);
   s.res = zeroRes();
   s.resRun = zeroRes();
   s.gens = {};
@@ -473,6 +480,7 @@ export function kabinetswissel(s: GameState): number {
   s.skills = {};
   s.activeChallenge = null;
   resetRun(s);
+  s.stats.bestRun = 0; // nieuwe start: bezuinigingsdoelen schalen weer vanaf hier
   const m = computeMods(s);
   s.formatie = m.skipFormatie ? 0 : FORMATIE_SECONDS;
   notify(s, `Het kabinet is gevallen. Er wordt geformeerd. +${n} coalitieakkoord${n === 1 ? '' : 'en'}.`, 'info');
@@ -494,7 +502,9 @@ export function buyMeta(s: GameState, id: string): boolean {
 }
 
 export function startChallenge(s: GameState, id: string) {
-  if (!CHALLENGE_BY_ID[id] || s.challengeDone[id]) return;
+  const c = CHALLENGE_BY_ID[id];
+  if (!c || s.challengeDone[id] || s.reorgs < (c.minReorgs ?? 0)) return;
+  const goal = challengeGoal(s, c);
   const g = reorgGain(s, computeMods(s));
   if (g > 0) {
     s.sv += g;
@@ -503,6 +513,7 @@ export function startChallenge(s: GameState, id: string) {
   }
   resetRun(s);
   s.activeChallenge = id;
+  s.challengeGoal = goal;
   notify(s, `Bezuinigingsronde "${CHALLENGE_BY_ID[id].name}" gestart.`, 'info');
 }
 
@@ -519,6 +530,7 @@ export function bezwaar(s: GameState) {
   s.skills = {};
   s.activeChallenge = null;
   resetRun(s);
+  s.stats.bestRun = 0;
   notify(s, 'Bezwaar ontvangen. Het wordt in behandeling genomen. Alle productie ×5.', 'info');
 }
 

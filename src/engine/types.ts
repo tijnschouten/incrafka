@@ -115,7 +115,10 @@ export interface ChallengeDef {
   id: string;
   name: string;
   desc: string;
-  goal: number; // paraafjes in deze run
+  /** Doel als exponent: uit de exponent van je beste ronde (log10 paraafjes) volgt die van het doel. */
+  goalExp: (best: number) => number;
+  /** Pas te starten vanaf zoveel reorganisaties. */
+  minReorgs?: number;
   rewardDesc: string;
   reward: Effect[];
 }
@@ -205,6 +208,8 @@ export interface Stats {
   outagesSurvived: number;
   ticketsFiled: number;
   bestRunTime: number;
+  /** Meeste paraafjes in één ronde (sinds de laatste kabinetswissel of bezwaar). */
+  bestRun: number;
   mailHandled: number;
   mailWrong: number;
   floorsBuilt: number;
@@ -244,6 +249,8 @@ export interface GameState {
   achievements: Record<string, number>;
   challengeDone: Record<string, true>;
   activeChallenge: string | null;
+  /** Doel van de lopende bezuinigingsronde, vastgezet bij de start. */
+  challengeGoal?: number;
   phase: number;
   maxPhase: number;
   sv: number;
