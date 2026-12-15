@@ -5,8 +5,23 @@ import { CHALLENGE_BY_ID, FORMATIE_SECONDS, META_BY_ID, REORG_NAMES, notaCost } 
 import { SKILL_BY_ID, SKILLS } from '../data/skilltree';
 import { FINALE_ID, UPGRADE_BY_ID } from '../data/upgrades';
 import {
-  canAfford, canPromote, computeMods, costRes, hireRoom, promotionCost, rankAllows, computeRates, genCost, genVisible, kabinetGain, maxAffordable, reorgGain, tenderTime, upgradeCost,
-  type Mods, type Rates,
+  canAfford,
+  canPromote,
+  computeMods,
+  costRes,
+  hireRoom,
+  promotionCost,
+  rankAllows,
+  computeRates,
+  genCost,
+  genVisible,
+  kabinetGain,
+  maxAffordable,
+  reorgGain,
+  tenderTime,
+  upgradeCost,
+  type Mods,
+  type Rates,
   bossRoom,
   challengeGoal,
   complianceTime,
@@ -108,9 +123,7 @@ export function delegateHires(s: GameState, m: Mods, dt = 0.5, pps = 0): void {
   // Een vacature voor een laag die je al hebt overgedragen zet je team zelf uit (jij ziet die laag niet meer).
   for (const g of GENERATORS) if (g.tender > 0 && delegatedTo(s, g.id)) startTender(s, g.id, m);
   // Wie het meeste oplevert eerst: anders vullen de goedkoopste collega's alle plekken onder een leidinggevende.
-  const todo = GENERATORS.filter((g) => delegatedTo(s, g.id) && genVisible(s, g) && (g.tender === 0 || s.tenderDone[g.id]) && bossRoom(s, g.id, m) > 0).sort(
-    (a, b) => b.baseProd - a.baseProd,
-  );
+  const todo = GENERATORS.filter((g) => delegatedTo(s, g.id) && genVisible(s, g) && (g.tender === 0 || s.tenderDone[g.id]) && bossRoom(s, g.id, m) > 0).sort((a, b) => b.baseProd - a.baseProd);
   if (!todo.length) {
     s.teamBudget = 0; // niets te doen: niet oppotten
     return;
@@ -228,6 +241,18 @@ export function tickInbox(s: GameState, dt: number, rates: Rates, rand = Math.ra
     for (const r of ib.returning) r.left -= dt;
     for (const r of ib.returning.filter((x) => x.left <= 0)) if (ib.items.length < INBOX_CAP) ib.items.push(r.item);
     ib.returning = ib.returning.filter((x) => x.left > 0);
+  }
+  // Hoe lang ligt het bovenste stuk er al? (Het secretariaat laat het voor jou liggen.)
+  const front = ib.items[0];
+  if (!front) {
+    ib.frontId = -1;
+    ib.frontAge = 0;
+  } else if (front.id === ib.frontId) {
+    ib.frontAge += dt;
+    if (ib.frontAge > s.stats.longestWait) s.stats.longestWait = ib.frontAge;
+  } else {
+    ib.frontId = front.id;
+    ib.frontAge = 0;
   }
   if (rates.mods.inboxAuto > 0 && ib.items.length > 1) {
     ib.autoAcc += rates.mods.inboxAuto * dt;
@@ -545,7 +570,5 @@ export function bezwaar(s: GameState) {
 
 /** Kun je nog iemand aannemen die paraafjes maakt (ook een leidinggevende die mensen van je overneemt)? */
 export function canStillHire(s: GameState, m: Mods): boolean {
-  return GENERATORS.some(
-    (g) => IN_LINE.has(g.id) && costRes(g) === 'paraaf' && canBuyGen(s, g.id) && (g.tender === 0 || s.tenderDone[g.id]) && hireRoom(s, g, m) >= 1,
-  );
+  return GENERATORS.some((g) => IN_LINE.has(g.id) && costRes(g) === 'paraaf' && canBuyGen(s, g.id) && (g.tender === 0 || s.tenderDone[g.id]) && hireRoom(s, g, m) >= 1);
 }

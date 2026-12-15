@@ -14,6 +14,7 @@ import { deserialize, exportSave, hydrate, importSave, serialize } from '../save
 import { COACH_STEPS, coachAllowed } from '../../ui/coachSteps';
 import { bestArchiveBuy, bestChoice, openTender } from '../../ui/best';
 import { initialState } from '../state';
+import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID } from '../../data/achievements';
 import type { GameState } from '../types';
 import { tick } from '../tick';
 
@@ -174,6 +175,33 @@ describe('bureaus en postvak', () => {
     for (let i = 0; i < 200; i++) tickInbox(s, 0.5, computeRates(s));
     expect(s.inbox.items).toHaveLength(1);
     expect(s.inbox.items[0].id).toBe(front);
+  });
+  it('postvak: Achterstand is te halen met een volledig secretariaat (één stuk 10 minuten laten liggen)', () => {
+    const s = initialState();
+    for (const id of ['pa_1', 'pa_2', 'pa_3', 'pa_4', 'pa_5']) s.upgrades[id] = true;
+    for (let i = 0; i < 5; i++) spawnMail(s, () => 0.3);
+    const front = s.inbox.items[0].id;
+    for (let i = 0; i < 610; i++) tickInbox(s, 1, computeRates(s));
+    expect(s.inbox.items[0].id).toBe(front);
+    expect(ACHIEVEMENT_BY_ID.a_vol.check(s)).toBe(true);
+    expect(ACHIEVEMENT_BY_ID.a_vol.progress!(s)).toEqual([10, 10]);
+    // Pak je het stuk op, dan begint de klok voor het volgende opnieuw (het record blijft staan).
+    handleMail(s, s.inbox.items[0].action as 0 | 1 | 2, computeRates(s));
+    tickInbox(s, 1, computeRates(s));
+    expect(s.inbox.frontAge).toBeLessThan(2);
+    expect(s.stats.longestWait).toBeGreaterThanOrEqual(600);
+  });
+  it('jubilea: elke voortgangsbalk past bij het jubileum (vol = behaald)', () => {
+    const s = initialState();
+    for (const a of ACHIEVEMENTS) {
+      const p = a.progress?.(s);
+      if (p) expect(p[0] >= p[1]).toBe(a.check(s));
+    }
+    s.stats.clicks = 1_200;
+    s.reorgs = 15;
+    expect(ACHIEVEMENT_BY_ID.a_1000klik.progress!(s)).toEqual([1_000, 1_000]);
+    expect(ACHIEVEMENT_BY_ID.a_5000klik.progress!(s)).toEqual([1_200, 5_000]);
+    expect(ACHIEVEMENT_BY_ID.a_reorg15.check(s)).toBe(true);
   });
   it('hiërarchie: als senior nemen je junioren zelf stagiairs aan', () => {
     const s = initialState();

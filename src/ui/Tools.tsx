@@ -123,17 +123,27 @@ export function ArchiveProgress() {
   const { s } = useS();
   const n = s.settings.notation;
   if (s.phase < 4) return null;
-  const next = AREAS.find((a) => s.resRun.archief < a.km2) ?? AREAS[AREAS.length - 1];
+  const next = AREAS.find((a) => s.resRun.archief < a.km2);
   const done = AREAS.filter((a) => s.resRun.archief >= a.km2);
-  const pct = Math.min(100, (s.resRun.archief / next.km2) * 100);
+  const pct = next ? Math.min(100, (s.resRun.archief / next.km2) * 100) : 100;
   return (
     <div className="archive-progress">
       <h3>🌊 Archiefdelta</h3>
-      {done.length > 0 && <div className="area-done">Volledig gearchiveerd: {done.map((a) => a.name).join(', ')}</div>}
-      <div className="area">
-        <span>{next.name}</span>
-        <Bar value={s.resRun.archief} max={next.km2} label={`${pct < 0.01 ? '<0,01' : fmt(pct, n, true)}% bedekt met dossiers`} kind="water" />
-      </div>
+      {next ? (
+        <>
+          {done.length > 0 && <div className="area-done">Volledig gearchiveerd: {done.map((a) => a.name).join(', ')}</div>}
+          <div className="area">
+            <span>{next.name}</span>
+            <Bar value={s.resRun.archief} max={next.km2} label={`${pct < 0.01 ? '<0,01' : fmt(pct, n, true)}% bedekt met dossiers`} kind="water" />
+          </div>
+        </>
+      ) : (
+        // Het hele zonnestelsel is vol: geen balk die op 100% blijft staan, maar gewoon het resultaat.
+        <div className="area-done">
+          ✓ Het hele zonnestelsel is gearchiveerd, van Nederland tot de laatste maan van Neptunus.
+          {!finaleDone(s) && <span className="area-next"> Verder de ruimte in kan na Het Ultieme Formulier.</span>}
+        </div>
+      )}
       <CosmosProgress />
     </div>
   );
@@ -145,7 +155,15 @@ function CosmosProgress() {
   const n = s.settings.notation;
   if (!finaleDone(s)) return null;
   const k = cosmosDone(s);
-  if (k >= COSMOS.length) return <div className="area cosmos-done">🌌 Alles is gearchiveerd. Ook deze balk.</div>;
+  if (k >= COSMOS.length)
+    return (
+      <div className="area cosmos-done">
+        🌌 Alles is gearchiveerd. Ook deze balk.
+        <small className="hint">
+          Het archief groeit gewoon door: {fmt(s.resLife.archief, n)} km² in totaal (archief ×{fmt(Math.pow(COSMOS_X, k), n, true)}). Waar het staat, wordt nog uitgezocht.
+        </small>
+      </div>
+    );
   const next = COSMOS[k];
   const pct = Math.min(100, (s.resLife.archief / next.km2) * 100);
   return (

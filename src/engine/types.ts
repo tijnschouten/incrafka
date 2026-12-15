@@ -134,6 +134,8 @@ export interface AchievementDef {
   name: string;
   desc: string;
   check: (s: GameState) => boolean;
+  /** Voor tellende jubilea: [nu, doel], voor een voortgangsbalk. */
+  progress?: (s: GameState) => [number, number];
 }
 
 export interface Buff {
@@ -172,6 +174,9 @@ export interface InboxState {
   handled: number;
   autoAcc: number;
   returning: { item: InboxItem; left: number }[];
+  /** Het stuk bovenaan en hoe lang het daar al ligt (s). Het secretariaat werkt van achteren, dus dit stuk blijft voor jou. */
+  frontId: number;
+  frontAge: number;
 }
 
 export interface FormState {
@@ -224,6 +229,8 @@ export interface Stats {
   promotions: number;
   bestFlow: number;
   doorgestroomd: number;
+  /** Langste tijd (s) dat één stuk post bovenaan je postvak bleef liggen. */
+  longestWait: number;
 }
 
 export type HairStyle = 'kort' | 'lang' | 'krul' | 'knot' | 'kaal' | 'kuif';

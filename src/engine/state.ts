@@ -25,7 +25,7 @@ export function newForm(serial: number, rand = Math.random): FormState {
 }
 
 export function newInbox(): InboxState {
-  return { items: [], nextIn: 8, combo: 0, seq: 0, handled: 0, autoAcc: 0, returning: [] };
+  return { items: [], nextIn: 8, combo: 0, seq: 0, handled: 0, autoAcc: 0, returning: [], frontId: -1, frontAge: 0 };
 }
 
 export function initialState(): GameState {
@@ -60,7 +60,7 @@ export function initialState(): GameState {
     stats: {
       clicks: 0, forms: 0, playTime: 0, runTime: 0, eventsClicked: 0, tendersDone: 0,
       kantlijnStamps: 0, outagesSurvived: 0, ticketsFiled: 0, bestRunTime: 0, bestRun: 0,
-      mailHandled: 0, mailWrong: 0, floorsBuilt: 0, promotions: 0, bestFlow: 0, doorgestroomd: 0,
+      mailHandled: 0, mailWrong: 0, floorsBuilt: 0, promotions: 0, bestFlow: 0, doorgestroomd: 0, longestWait: 0,
     },
     form: { type: 0, boxes: 1, filled: 0, serial: 1 },
     floors: 1,

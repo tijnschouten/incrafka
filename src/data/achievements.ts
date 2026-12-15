@@ -7,7 +7,7 @@ import { LANDMARKS, SHEET_M } from './landmarks';
 const life = (n: number, name: string, desc: string, id: string): AchievementDef => ({ id, name, desc, check: (s) => s.resLife.paraaf >= n });
 const totalGens = (s: GameState) => Object.values(s.gens).reduce((a, b) => a + b, 0);
 
-export const ACHIEVEMENTS: AchievementDef[] = [
+const RAW: AchievementDef[] = [
   { id: 'a_eerste', name: 'Eerste Paraaf', desc: 'Zet je eerste paraaf. Een historisch moment.', check: (s) => s.stats.clicks >= 1 },
   { id: 'a_100klik', name: 'Dienstjubileum (onbetaald)', desc: '100 keer gestempeld.', check: (s) => s.stats.clicks >= 100 },
   { id: 'a_1000klik', name: 'Stempelkampioen', desc: '1.000 keer gestempeld. RSI-check is ingepland.', check: (s) => s.stats.clicks >= 1_000 },
@@ -41,7 +41,12 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'a_stemband', name: 'Goed Bij Stem', desc: 'Activeer Stemvork.', check: (s) => !!s.upgrades.t_stemband_0 },
   { id: 'a_luma', name: 'Geen Drama', desc: 'Activeer LAMA.', check: (s) => !!s.upgrades.t_luma_0 },
   { id: 'a_vliegwiel', name: 'Op Toeren', desc: 'Activeer Tandwiel.', check: (s) => !!s.upgrades.t_vliegwiel_0 },
-  { id: 'a_alletools', name: 'Volledige Toolbox', desc: 'Alle tools op het hoogste niveau.', check: (s) => ['notabene', 'kantlijn', 'stemband', 'luma', 'vliegwiel'].every((l) => !!s.upgrades[`t_${l}_4`]) },
+  {
+    id: 'a_alletools',
+    name: 'Volledige Toolbox',
+    desc: 'Alle tools op het hoogste niveau.',
+    check: (s) => ['notabene', 'kantlijn', 'stemband', 'luma', 'vliegwiel'].every((l) => !!s.upgrades[`t_${l}_4`]),
+  },
   { id: 'a_autonoom50', name: 'Halfweg Autonoom', desc: 'Afhankelijkheid onder de 50%.', check: (s) => !!s.upgrades.a_2 },
   { id: 'a_autonoom', name: 'Digitaal Soeverein', desc: 'Afhankelijkheid 0%. Van niemand meer afhankelijk.', check: (s) => !!s.upgrades.a_6 },
   { id: 'a_ticket', name: 'Uw Ticket is Belangrijk voor Ons', desc: 'Maak een ticket aan bij MegaSoft.', check: (s) => s.stats.ticketsFiled >= 1 },
@@ -66,7 +71,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'a_post250', name: 'Postkamerkampioen', desc: 'Handel 250 stukken post af.', check: (s) => s.stats.mailHandled >= 250 },
   { id: 'a_combo10', name: 'Op de Automatische Piloot', desc: 'Handel 10 stukken post achter elkaar goed af.', check: (s) => s.inbox.combo >= 10 },
   { id: 'a_retour', name: 'Retour Afzender', desc: 'Sorteer een stuk post verkeerd. Het komt terug. Het komt altijd terug.', check: (s) => s.stats.mailWrong >= 1 },
-  { id: 'a_vol', name: 'Achterstand', desc: 'Laat je postvak overlopen (40 stukken).', check: (s) => s.inbox.items.length >= 40 },
+  { id: 'a_vol', name: 'Achterstand', desc: 'Laat een stuk post 10 minuten bovenaan je postvak liggen. Het secretariaat durft er niet aan te komen.', check: (s) => (s.stats.longestWait ?? 0) >= 600 },
   { id: 'a_flow', name: 'In de Flow', desc: 'Bereik de maximale werkflow bij het stempelen.', check: (s) => s.stats.bestFlow >= 40 },
   { id: 'a_promo1', name: 'Een Stapje Hoger', desc: 'Groei voor het eerst door.', check: (s) => s.rank >= 1 },
   { id: 'a_promo_ah', name: 'Een Kamer met een Deur', desc: 'Word Afdelingshoofd.', check: (s) => s.rank >= 5 },
@@ -83,5 +88,45 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   })),
   { id: 'a_uur', name: 'Een Uur Ingeklokt', desc: 'Speel een uur. Overuren worden niet uitbetaald.', check: (s) => s.stats.playTime >= 3_600 },
 ];
+
+/** Voortgang van de tellende jubilea: [hoeveel je nu hebt, doel]. */
+const PROGRESS: Record<string, [(s: GameState) => number, number]> = {
+  a_100klik: [(s) => s.stats.clicks, 100],
+  a_1000klik: [(s) => s.stats.clicks, 1_000],
+  a_5000klik: [(s) => s.stats.clicks, 5_000],
+  a_10form: [(s) => s.stats.forms, 10],
+  a_250form: [(s) => s.stats.forms, 250],
+  a_stagiair50: [(s) => s.gens.stagiair ?? 0, 50],
+  a_stagiair100: [(s) => s.gens.stagiair ?? 0, 100],
+  a_werkgroep25: [(s) => s.gens.werkgroep ?? 0, 25],
+  a_gens100: [totalGens, 100],
+  a_gens500: [totalGens, 500],
+  a_gens1500: [totalGens, 1_500],
+  a_allegens: [(s) => GENERATORS.filter((g) => (s.gens[g.id] ?? 0) >= 1).length, GENERATORS.length],
+  a_tender1: [(s) => s.stats.tendersDone, 1],
+  a_tender10: [(s) => s.stats.tendersDone, 10],
+  a_ticket10: [(s) => s.stats.ticketsFiled, 10],
+  a_event10: [(s) => s.stats.eventsClicked, 10],
+  a_event50: [(s) => s.stats.eventsClicked, 50],
+  a_upg25: [(s) => Object.keys(s.upgrades).length, 25],
+  a_upg75: [(s) => Object.keys(s.upgrades).length, 75],
+  a_upgall: [(s) => Object.keys(s.upgrades).length, UPGRADES.length - 1],
+  a_reorg5: [(s) => s.reorgs, 5],
+  a_reorg15: [(s) => s.reorgs, 15],
+  a_skill5: [(s) => Object.keys(s.skills).length, 5],
+  a_challengeall: [(s) => CHALLENGES.filter((c) => s.challengeDone[c.id]).length, CHALLENGES.length],
+  a_post10: [(s) => s.stats.mailHandled, 10],
+  a_post250: [(s) => s.stats.mailHandled, 250],
+  a_vol: [(s) => Math.floor((s.stats.longestWait ?? 0) / 60), 10],
+  a_verdieping5: [(s) => s.floors, 6],
+  a_verdieping25: [(s) => s.floors, 25],
+  a_verdieping100: [(s) => s.floors, 100],
+  a_uur: [(s) => Math.floor(s.stats.playTime / 60), 60],
+};
+
+export const ACHIEVEMENTS: AchievementDef[] = RAW.map((a) => {
+  const p = PROGRESS[a.id];
+  return p ? { ...a, progress: (s: GameState) => [Math.min(p[1], p[0](s)), p[1]] as [number, number] } : a;
+});
 
 export const ACHIEVEMENT_BY_ID: Record<string, AchievementDef> = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
