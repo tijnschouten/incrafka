@@ -2,6 +2,8 @@
 
 Een kafkaëske incremental game voor het eindejaar: je bent ambtenaar bij het (fictieve) **Ministerie van Aanvragen en Wachttijden** en zet paraafjes. Steeds efficiënter. Tot het archief het zonnestelsel bedekt.
 
+**▶ Speel het op [incrafka.nl](https://incrafka.nl)**
+
 ## Ontwikkelen
 
 ```bash
@@ -24,7 +26,7 @@ npm run build
 
 Kopieer de inhoud van `dist/` naar de map waar het moet komen, bijvoorbeeld `incrafka/` → `https://jouw-site.nl/incrafka/`.
 
-Deze repo deployt bij elke push naar `main` automatisch naar GitHub Pages (zie `.github/workflows/deploy.yml`).
+Deze repo deployt bij elke push naar `main` automatisch naar GitHub Pages op [incrafka.nl](https://incrafka.nl) (zie `.github/workflows/deploy.yml`).
 
 - Alle paden zijn relatief (`base: './'`), dus het werkt onder elk subpad zonder rebuild. Wil je toch een absoluut pad: `VITE_BASE=/incrafka/ npm run build`.
 - Geen router en geen server-rewrites nodig: tabbladen gebruiken alleen `#hash`.
