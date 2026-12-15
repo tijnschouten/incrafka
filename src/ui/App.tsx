@@ -40,7 +40,14 @@ const TABS: TabDef[] = [
   { id: 'autonomie', group: 'innovaties', label: 'Digitale Autonomie', icon: '🛡️', visible: INNOV_TAB_OPEN.autonomie, render: () => <Autonomie /> },
   { id: 'doorgroeien', group: 'loopbaan', label: 'Doorgroeien', icon: '📈', visible: () => true, render: () => <Career /> },
   { id: 'reorg', group: 'loopbaan', label: 'Reorganisatie', icon: '🔄', visible: (s) => s.reorgs > 0 || s.kabinetten > 0 || s.resRun.paraaf >= REORG_MIN / 30, render: () => <Reorganisatie /> },
-  { id: 'functiehuis', group: 'loopbaan', label: 'Functiehuis', icon: '🏛️', visible: (s) => s.svTotal > 0 || s.sv > 0 || Object.keys(s.skills).length > 0 || s.reorgs > 0, render: () => <SkillTree /> },
+  {
+    id: 'functiehuis',
+    group: 'loopbaan',
+    label: 'Functiehuis',
+    icon: '🏛️',
+    visible: (s) => s.svTotal > 0 || s.sv > 0 || Object.keys(s.skills).length > 0 || s.reorgs > 0,
+    render: () => <SkillTree />,
+  },
   { id: 'bezuinigingen', group: 'loopbaan', label: 'Bezuinigingen', icon: '✂️', visible: (s) => s.reorgs >= 2 || Object.keys(s.challengeDone).length > 0, render: () => <Bezuinigingen /> },
   { id: 'kabinet', group: 'loopbaan', label: 'Kabinet', icon: '👑', visible: (s) => s.maxPhase >= 5 || s.kabinetten > 0, render: () => <Kabinet /> },
   { id: 'luma', group: 'luma', label: 'LAMA', icon: '🦙', visible: (_s, r) => r.mods.tabLuma, render: () => <Luma /> },
@@ -93,14 +100,31 @@ export function App() {
     if (!seen.has(current.id)) setSeen(new Set([...seen, current.id]));
   }, [current.id]);
 
-  // Hoogte van de (soms meerregelige) header doorgeven aan de CSS, voor de sticky linkerkolom.
+  // Hoogte van de (soms meerregelige) header en de vaste tekening doorgeven aan de CSS (sticky kolommen, scrollen naar iets).
   useEffect(() => {
     const el = document.querySelector('header.top');
+    const st = document.querySelector('.stage');
     if (!el) return;
-    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', `${el.getBoundingClientRect().height}px`));
+    const ro = new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--top-h', `${el.getBoundingClientRect().height}px`);
+      if (st) document.documentElement.style.setProperty('--stage-h', `${st.getBoundingClientRect().height}px`);
+    });
     ro.observe(el);
+    if (st) ro.observe(st);
     return () => ro.disconnect();
   }, []);
+
+  // Andere tab gekozen terwijl je ver naar beneden zat: terug naar het begin van de tab, net onder de vaste tekening.
+  useEffect(() => {
+    const st = document.querySelector('.stage');
+    const tb = document.querySelector('.tab-body');
+    if (!st || !tb || getComputedStyle(st).position !== 'sticky') return;
+    const d = tb.getBoundingClientRect().top - st.getBoundingClientRect().bottom;
+    // De pagina scrolt via <body> (zie CSS), anders via het document.
+    const scroller = document.body.scrollHeight > document.body.clientHeight ? document.body : document.scrollingElement;
+    if (d < -1) scroller?.scrollBy(0, d);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current.id]);
 
   useEffect(() => {
     document.body.className = `phase-${s.phase} ${s.settings.reducedMotion ? 'reduced' : ''} ${s.buffs.some((b) => b.all && b.all < 1) ? 'outage' : ''}`;
@@ -113,7 +137,11 @@ export function App() {
   const bestG = bestGroup(bestNow);
   const bestT = bestTab(bestNow);
 
-  const star = (title: string) => <span key={`star-${bestG}`} className="badge count star" title={title}>⭐</span>;
+  const star = (title: string) => (
+    <span key={`star-${bestG}`} className="badge count star" title={title}>
+      ⭐
+    </span>
+  );
   const STAR_TITLE: Record<string, string> = {
     werk: 'De beste keuze van dit moment: iemand aannemen',
     innovaties: 'De beste keuze van dit moment is een innovatie',
@@ -127,14 +155,44 @@ export function App() {
     window.scrollTo(0, 0);
   };
   const mItems: { id: string; icon: string; label: string; on: boolean; badge?: React.ReactNode; click: () => void }[] = [
-    { id: 'loket', icon: '🖋️', label: 'Loket', on: mview === 'loket', badge: s.inbox.items.length > 0 ? <span className="badge count">{s.inbox.items.length}</span> : null, click: () => setMview('loket') },
+    {
+      id: 'loket',
+      icon: '🖋️',
+      label: 'Loket',
+      on: mview === 'loket',
+      badge: s.inbox.items.length > 0 ? <span className="badge count">{s.inbox.items.length}</span> : null,
+      click: () => setMview('loket'),
+    },
     { id: 'kantoor', icon: '🏢', label: 'Kantoor', on: mview === 'kantoor', click: () => setMview('kantoor') },
     { id: 'werk', icon: '👥', label: 'Team', on: mview === 'werk' && current.group === 'werk', badge: bestG === 'werk' ? star(STAR_TITLE.werk) : null, click: () => goWerk('werk') },
     ...(visible.some((t) => t.group === 'innovaties')
-      ? [{ id: 'innovaties', icon: '💡', label: 'Innovaties', on: mview === 'werk' && current.group === 'innovaties', badge: bestG === 'innovaties' ? star(STAR_TITLE.innovaties) : upgCount > 0 ? <span className="badge count">{upgCount}</span> : null, click: () => goWerk('innovaties') }]
+      ? [
+          {
+            id: 'innovaties',
+            icon: '💡',
+            label: 'Innovaties',
+            on: mview === 'werk' && current.group === 'innovaties',
+            badge: bestG === 'innovaties' ? star(STAR_TITLE.innovaties) : upgCount > 0 ? <span className="badge count">{upgCount}</span> : null,
+            click: () => goWerk('innovaties'),
+          },
+        ]
       : []),
-    { id: 'loopbaan', icon: '📈', label: 'Loopbaan', on: mview === 'werk' && current.group === 'loopbaan', badge: bestG === 'loopbaan' ? star(STAR_TITLE.loopbaan) : skillsReady > 0 ? <span className="badge count">{skillsReady}</span> : null, click: () => goWerk('loopbaan') },
-    { id: 'meer', icon: '⋯', label: 'Meer', on: mview === 'werk' && ['luma', 'jubilea', 'instellingen'].includes(current.group), badge: newJub > 0 ? <span className="badge count jub">{newJub}</span> : null, click: () => goWerk(visible.some((t) => t.group === 'luma') ? 'luma' : visible.some((t) => t.group === 'jubilea') ? 'jubilea' : 'instellingen') },
+    {
+      id: 'loopbaan',
+      icon: '📈',
+      label: 'Loopbaan',
+      on: mview === 'werk' && current.group === 'loopbaan',
+      badge: bestG === 'loopbaan' ? star(STAR_TITLE.loopbaan) : skillsReady > 0 ? <span className="badge count">{skillsReady}</span> : null,
+      click: () => goWerk('loopbaan'),
+    },
+    {
+      id: 'meer',
+      icon: '⋯',
+      label: 'Meer',
+      on: mview === 'werk' && ['luma', 'jubilea', 'instellingen'].includes(current.group),
+      badge: newJub > 0 ? <span className="badge count jub">{newJub}</span> : null,
+      click: () => goWerk(visible.some((t) => t.group === 'luma') ? 'luma' : visible.some((t) => t.group === 'jubilea') ? 'jubilea' : 'instellingen'),
+    },
   ];
 
   return (
@@ -144,52 +202,77 @@ export function App() {
         <aside className="left">
           <Loket />
           <Postvak />
+          <div className="doelen-slot left-slot">
+            <Doelen />
+          </div>
           <ArchiveProgress />
         </aside>
         <div className="right">
-          <Doelen />
-          <Scene />
-          <nav className="tabs" role="tablist">
-            {GROUPS.map((g) => {
-              const leaves = visible.filter((t) => t.group === g.id);
-              if (!leaves.length) return null;
-              const on = current.group === g.id;
-              const remembered = leaves.find((t) => t.id === lastInGroup[g.id]) ?? leaves[0];
-              return (
-                <button key={g.id} data-nav={g.id} role="tab" aria-selected={on} title={g.label || 'Instellingen'} className={`tab ${on ? 'on' : ''} ${g.label ? '' : 'icon-only'}`} onClick={() => setTab(remembered.id)}>
-                  <span className="tab-icon">{g.icon}</span> {g.label}
-                  {g.id === 'jubilea' && newJub > 0 ? (
-                    <span className="badge count jub" title="Nieuwe jubilea">{newJub}</span>
-                  ) : g.id === bestG ? (
-                    star(STAR_TITLE[g.id])
-                  ) : g.id === 'innovaties' && upgCount > 0 ? (
-                    <span className="badge count" title="Innovaties die je nu kunt betalen">{upgCount}</span>
-                  ) : g.id === 'loopbaan' && skillsReady > 0 ? (
-                    <span className="badge count" title="Functies die je in het Functiehuis kunt aanstellen">{skillsReady}</span>
-                  ) : (
-                    leaves.some((t) => !seen.has(t.id)) && <span className="new-dot" title="Nieuw" />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-          {siblings.length > 1 && (
-            <nav className="subtabs">
-              {siblings.map((t) => (
-                <button key={t.id} data-subtab={t.id} className={t.id === current.id ? 'on' : ''} onClick={() => setTab(t.id)}>
-                  {t.icon} {t.label}
-                  {t.id === bestT ? (
-                    star(STAR_TITLE[bestG ?? 'werk'])
-                  ) : t.id === 'functiehuis' && skillsReady > 0 ? (
-                    <span className="badge count" title="Functies die je kunt aanstellen">{skillsReady}</span>
-                  ) : (
-                    !seen.has(t.id) && <span className="new-dot" title="Nieuw" />
-                  )}
-                </button>
-              ))}
+          <div className="doelen-slot right-slot">
+            <Doelen />
+          </div>
+          <div className="stage">
+            <Scene />
+            <nav className="tabs" role="tablist">
+              {GROUPS.map((g) => {
+                const leaves = visible.filter((t) => t.group === g.id);
+                if (!leaves.length) return null;
+                const on = current.group === g.id;
+                const remembered = leaves.find((t) => t.id === lastInGroup[g.id]) ?? leaves[0];
+                return (
+                  <button
+                    key={g.id}
+                    data-nav={g.id}
+                    role="tab"
+                    aria-selected={on}
+                    title={g.label || 'Instellingen'}
+                    className={`tab ${on ? 'on' : ''} ${g.label ? '' : 'icon-only'}`}
+                    onClick={() => setTab(remembered.id)}
+                  >
+                    <span className="tab-icon">{g.icon}</span> {g.label}
+                    {g.id === 'jubilea' && newJub > 0 ? (
+                      <span className="badge count jub" title="Nieuwe jubilea">
+                        {newJub}
+                      </span>
+                    ) : g.id === bestG ? (
+                      star(STAR_TITLE[g.id])
+                    ) : g.id === 'innovaties' && upgCount > 0 ? (
+                      <span className="badge count" title="Innovaties die je nu kunt betalen">
+                        {upgCount}
+                      </span>
+                    ) : g.id === 'loopbaan' && skillsReady > 0 ? (
+                      <span className="badge count" title="Functies die je in het Functiehuis kunt aanstellen">
+                        {skillsReady}
+                      </span>
+                    ) : (
+                      leaves.some((t) => !seen.has(t.id)) && <span className="new-dot" title="Nieuw" />
+                    )}
+                  </button>
+                );
+              })}
             </nav>
-          )}
-          <div className="tab-body" data-tab={current.id}>{current.render(setTab)}</div>
+            {siblings.length > 1 && (
+              <nav className="subtabs">
+                {siblings.map((t) => (
+                  <button key={t.id} data-subtab={t.id} className={t.id === current.id ? 'on' : ''} onClick={() => setTab(t.id)}>
+                    {t.icon} {t.label}
+                    {t.id === bestT ? (
+                      star(STAR_TITLE[bestG ?? 'werk'])
+                    ) : t.id === 'functiehuis' && skillsReady > 0 ? (
+                      <span className="badge count" title="Functies die je kunt aanstellen">
+                        {skillsReady}
+                      </span>
+                    ) : (
+                      !seen.has(t.id) && <span className="new-dot" title="Nieuw" />
+                    )}
+                  </button>
+                ))}
+              </nav>
+            )}
+          </div>
+          <div className="tab-body" data-tab={current.id}>
+            {current.render(setTab)}
+          </div>
         </div>
         <EventPopup />
       </div>
@@ -213,10 +296,12 @@ export function App() {
       <ReorgMemo />
       <MultiverseMemo />
       <Coach />
-      <AmbiDock go={(t) => {
-        setTab(t);
-        setMview('werk');
-      }} />
+      <AmbiDock
+        go={(t) => {
+          setTab(t);
+          setMview('werk');
+        }}
+      />
     </div>
   );
 }

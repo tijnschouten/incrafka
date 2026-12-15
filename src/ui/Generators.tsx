@@ -30,6 +30,7 @@ import { fmt, fmtAreaShort, fmtTime } from '../engine/format';
 import type { GameState, GeneratorDef } from '../engine/types';
 import { actions } from '../store';
 import { ShareButton } from './Share';
+import { OrgDrill, ownedBoss } from './OrgDrill';
 import { bestArchiveBuy, bestChoice } from './best';
 
 import { UPGRADES } from '../data/upgrades';
@@ -49,12 +50,6 @@ function procedureStep(g: GeneratorDef, done: number): string {
   const steps = g.fte > 0 ? WERVING : AANBESTEDING;
   const st = steps[Math.min(steps.length - 1, Math.floor(Math.max(0, done) * steps.length))];
   return `${g.fte > 0 ? '📝 Werving' : '🇪🇺 Europese aanbesteding'}: ${st}…`;
-}
-
-/** Dichtstbijzijnde leidinggevende die je echt in dienst hebt (anders rapporteren ze aan jou). */
-function ownedBoss(s: GameState, id: string): string | null {
-  for (let b = BOSS[id]; b; b = BOSS[b]) if ((s.gens[b] ?? 0) > 0) return b;
-  return null;
 }
 
 /** Eén vakje in het organogram, met daaronder zijn eigen ondergeschikten. */
@@ -95,6 +90,7 @@ function Organogram() {
   const { s } = useS();
   const n = s.settings.notation;
   const [open, setOpen] = useState(() => !window.matchMedia('(max-width: 860px)').matches);
+  const [mode, setMode] = useState<'zoom' | 'soort'>('zoom');
   const owned = GENERATORS.filter((g) => (s.gens[g.id] ?? 0) > 0);
   if (!owned.length) return null;
   const line = owned.filter((g) => IN_LINE.has(g.id));
@@ -125,25 +121,37 @@ function Organogram() {
       </button>
       {open && (
         <>
-          <div className="oc-scroll">
-            <ul className="oc">
-              <li>
-                <div className="oc-box me">
-                  <span className="oc-icon">👤</span>
-                  <span className="oc-name">
-                    <b>Jij</b> · {RANKS[s.rank].name}
-                  </span>
-                </div>
-                {kids.me.length > 0 && (
-                  <ul>
-                    {kids.me.map((k) => (
-                      <OrgNode key={k} id={k} kids={kids} />
-                    ))}
-                  </ul>
-                )}
-              </li>
-            </ul>
+          <div className="od-modes" role="tablist" aria-label="Weergave organogram">
+            <button role="tab" aria-selected={mode === 'zoom'} className={mode === 'zoom' ? 'on' : ''} onClick={() => setMode('zoom')}>
+              🔍 Inzoomen
+            </button>
+            <button role="tab" aria-selected={mode === 'soort'} className={mode === 'soort' ? 'on' : ''} onClick={() => setMode('soort')}>
+              📋 Per functie
+            </button>
           </div>
+          {mode === 'zoom' ? (
+            <OrgDrill />
+          ) : (
+            <div className="oc-scroll">
+              <ul className="oc">
+                <li>
+                  <div className="oc-box me">
+                    <span className="oc-icon">👤</span>
+                    <span className="oc-name">
+                      <b>Jij</b> · {RANKS[s.rank].name}
+                    </span>
+                  </div>
+                  {kids.me.length > 0 && (
+                    <ul>
+                      {kids.me.map((k) => (
+                        <OrgNode key={k} id={k} kids={kids} />
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              </ul>
+            </div>
+          )}
           {groups.map((gr) => (
             <div key={gr.title} className="oc-staff">
               <div className="oc-staff-head">

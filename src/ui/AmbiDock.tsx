@@ -5,8 +5,8 @@ import { DISCLAIMERS, describeAdvice, hash } from './Assistant';
 import { useS } from './common';
 
 /** Hoe vaak mag Ambi uit zichzelf iets zeggen? */
-const MIN_GAP = 60_000;
-const SAY_MS = 7000;
+const MIN_GAP = 120_000;
+const SAY_MS = 6000;
 /** Adviezen die belangrijk genoeg zijn om ongevraagd te melden (de rest: alleen een bolletje). */
 const LOUD = new Set(['tender', 'promo', 'reorg', 'career']);
 const PRAISE = ['Goed gekozen.', 'Precies wat ik zou doen.', 'Uitstekend. Ik zet het in de notulen.', 'Netjes. De stuurgroep is tevreden.', 'Mooi zo. Volgende!'];
@@ -44,7 +44,7 @@ export function AmbiDock({ go }: { go: (tab: string) => void }) {
       const [kind, id] = p.key.split(/-(.+)/);
       const bought =
         (kind === 'gen' && (s.gens[id] ?? 0) > (p.gens[id] ?? 0)) || ((kind === 'upg' || kind === 'career') && !!s.upgrades[id]);
-      if (bought && Math.random() < 0.5) speak(PRAISE[hash(p.key) % PRAISE.length]);
+      if (bought && Math.random() < 0.25) speak(PRAISE[hash(p.key) % PRAISE.length]);
       else if (LOUD.has(a.tone)) speak('', true);
       sameSince.current = { key: a.key, at: Date.now(), nudged: false };
     } else if (!sameSince.current.nudged && a.action && Date.now() - sameSince.current.at > 120_000 && seenKey !== a.key) {
@@ -75,7 +75,8 @@ export function AmbiDock({ go }: { go: (tab: string) => void }) {
     <div className="ambi-dock">
       {!open && s.notices.length > 0 && (
         <div className="notices by-ambi" aria-live="polite">
-          {s.notices.map((nt) => (
+          {/* Hooguit twee tegelijk: de rest komt vanzelf na elkaar, zodat de stapel nooit over je koopknoppen groeit. */}
+          {s.notices.slice(0, 2).map((nt) => (
             <div key={nt.id} className={`notice ${nt.kind}`} onClick={() => actions.dismissNotice(nt.id)}>
               <span className="notice-from" aria-hidden>
                 Ambi
@@ -138,7 +139,7 @@ export function AmbiDock({ go }: { go: (tab: string) => void }) {
           {say.advice ? (
             <>
               <span className="as-msg">{a.text}</span>
-              {a.action && <span className="ambi-say-more">Tik voor meer</span>}
+              {a.action && <span className="ambi-say-more">Tik op Ambi voor meer</span>}
             </>
           ) : (
             say.text
