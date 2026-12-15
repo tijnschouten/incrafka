@@ -8,7 +8,8 @@ import {
 import { computeMods, firstReorgMoment, computeRates, delegatedTo, hireBlock, directReports, hireRoom, yourSpan, genCost, maxAffordable, milestoneCount, reorgGain, promotionPps, canPromote, productionBreakdown } from '../formulas';
 import { fmt } from '../format';
 import { evaluateOptions } from '../advice';
-import { canStillHire } from '../actions';
+import { buyMeta, buyNota, canStillHire } from '../actions';
+import { COSMOS, COSMOS_X, NOTA_X, notaCost } from '../../data/prestige';
 import { deserialize, exportSave, hydrate, importSave, serialize } from '../save';
 import { COACH_STEPS, coachAllowed } from '../../ui/coachSteps';
 import { bestArchiveBuy, bestChoice, openTender } from '../../ui/best';
@@ -597,6 +598,39 @@ describe('prestige', () => {
     expect(s.svTotal).toBe(0);
     expect(s.skills).toEqual({});
     expect(s.formatie).toBeGreaterThan(0);
+  });
+});
+
+describe('kabinet en kosmos', () => {
+  it('de Voorjaarsnota kun je steeds opnieuw kopen, steeds duurder, en elke keer ×1,5', () => {
+    const s = initialState();
+    s.ca = 100;
+    const before = computeMods(s).all;
+    expect(buyNota(s)).toBe(true);
+    expect(buyNota(s)).toBe(true);
+    expect(s.nota).toBe(2);
+    expect(s.ca).toBe(100 - notaCost(0) - notaCost(1));
+    expect(notaCost(1)).toBeGreaterThan(notaCost(0));
+    expect(computeMods(s).all).toBeCloseTo(before * NOTA_X * NOTA_X, 6);
+  });
+  it('met de Afdeling Informatievoorziening hoeft een nieuwe tool niet door compliance', () => {
+    const s = initialState();
+    s.ca = 10;
+    expect(buyMeta(s, 'm_infovoorziening')).toBe(true);
+    const u = UPGRADES.find((x) => x.kind === 'tool' && !x.requires?.length)!;
+    s.phase = s.maxPhase = 5;
+    s.rank = 30;
+    for (const r of Object.keys(s.res) as (keyof typeof s.res)[]) s.res[r] = s.resRun[r] = s.resLife[r] = 1e60;
+    expect(buyUpgrade(s, u.id, computeMods(s))).toBe(true);
+    expect(s.compliance[u.id] ?? 0).toBe(0);
+  });
+  it('het kosmos-archief telt over alle rondes, pas na de finale, en elk vol gebied geeft archief ×10', () => {
+    const s = initialState();
+    const base = computeMods(s).res.archief;
+    s.resLife.archief = COSMOS[1].km2;
+    expect(computeMods(s).res.archief).toBe(base); // nog geen Ultiem Formulier
+    s.bezwaren = 1;
+    expect(computeMods(s).res.archief).toBeCloseTo(base * COSMOS_X * COSMOS_X, 6);
   });
 });
 

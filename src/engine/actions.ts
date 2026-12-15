@@ -1,7 +1,7 @@
 import { EVENT_BY_ID, EVENTS } from '../data/events';
 import { GENERATORS, GEN_BY_ID } from '../data/generators';
 import { IN_LINE, RANKS } from '../data/hierarchy';
-import { CHALLENGE_BY_ID, FORMATIE_SECONDS, META_BY_ID, REORG_NAMES } from '../data/prestige';
+import { CHALLENGE_BY_ID, FORMATIE_SECONDS, META_BY_ID, REORG_NAMES, notaCost } from '../data/prestige';
 import { SKILL_BY_ID, SKILLS } from '../data/skilltree';
 import { FINALE_ID, UPGRADE_BY_ID } from '../data/upgrades';
 import {
@@ -285,7 +285,7 @@ export function buyUpgrade(s: GameState, id: string, m: Mods): boolean {
   pay(s, c);
   s.upgrades[id] = true;
   // Een nieuwe tool (eerste tier) moet eerst door compliance. Gaat vanzelf.
-  if (u.kind === 'tool' && !u.requires?.length) {
+  if (u.kind === 'tool' && !u.requires?.length && complianceTime(m) > 0) {
     s.compliance[id] = complianceTime(m);
     notify(s, `${u.name} aangeschaft! Eerst nog even het compliance-traject door (DPIA, BIO-toets, CIO-office). Dat gaat vanzelf.`, 'info');
   }
@@ -485,6 +485,15 @@ export function kabinetswissel(s: GameState): number {
   s.formatie = m.skipFormatie ? 0 : FORMATIE_SECONDS;
   notify(s, `Het kabinet is gevallen. Er wordt geformeerd. +${n} coalitieakkoord${n === 1 ? '' : 'en'}.`, 'info');
   return n;
+}
+
+/** Voorjaarsnota: herhaalbaar, steeds duurder. */
+export function buyNota(s: GameState): boolean {
+  const c = notaCost(s.nota);
+  if (s.ca < c) return false;
+  s.ca -= c;
+  s.nota += 1;
+  return true;
 }
 
 export function buyMeta(s: GameState, id: string): boolean {

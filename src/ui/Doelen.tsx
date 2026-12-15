@@ -1,7 +1,7 @@
 import { GENERATORS, GEN_BY_ID } from '../data/generators';
 import { fmtMeters, landmarkProgress, pileMeters } from '../data/landmarks';
 import { PHASES } from '../data/phases';
-import { NL_KM2, REORG_MIN } from '../data/prestige';
+import { COSMOS, COSMOS_X, NL_KM2, REORG_MIN, cosmosDone, finaleDone } from '../data/prestige';
 import { directReports, nextMilestone, promotionCost, promotionPps, reorgAdvice, yourSpan } from '../engine/formulas';
 import { PHASE_RANK, RANKS, phaseOpenedBy } from '../data/hierarchy';
 import { fmt, fmtArea, fmtShort } from '../engine/format';
@@ -54,6 +54,13 @@ export function Doelen() {
         extra: { value: s.res.archief, max: a, text: `🗄️ ${fmtArea(s.res.archief, n)} / ${fmtArea(a, n)} besteedbaar` },
       });
     }
+  } else if (s.phase >= 5 && finaleDone(s) && cosmosDone(s) < COSMOS.length) {
+    // Na het Ultieme Formulier: verder archiveren, tot en met het Multiversum
+    const next = COSMOS[cosmosDone(s)];
+    goals.push({
+      key: 'kosmos', title: `Archiveer ${next.name.split(' (')[0]}`, reward: `Nieuw archiefdepot: archief ×${COSMOS_X} · telt over alle rondes`,
+      value: Math.log10(Math.max(1, s.resLife.archief)), max: Math.log10(next.km2), text: `🗄️ ${fmtArea(s.resLife.archief, n)} / ${fmtArea(next.km2, n)}`,
+    });
   } else if (s.phase === 4) {
     goals.push({
       key: 'fase4', title: 'Archiveer heel Nederland (41.543 km²)', reward: `Opent fase 5: ${PHASES[4].name}`,

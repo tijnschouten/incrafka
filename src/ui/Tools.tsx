@@ -1,4 +1,5 @@
 import { AREAS } from '../data/phases';
+import { COSMOS, COSMOS_X, cosmosDone, finaleDone } from '../data/prestige';
 import { TOOL_LINES, UPGRADES } from '../data/upgrades';
 import { upgradeAvailable, upgradeBlocked } from '../engine/actions';
 import { canAfford, complianceTime, upgradeCost } from '../engine/formulas';
@@ -107,12 +108,9 @@ export function Autonomie() {
         <div>
           <p>
             MegaSoft houdt <b>{Math.round(rates.cut * 100)}%</b> van al je productie in als licentieafdracht
-            {rates.mods.noCut && ' (niet meer: je host alles zelf!)'}.
-            {rates.dep > 40 && !rates.mods.noOutage && ' Ook kunnen er storingen optreden in verre datacenters.'}
+            {rates.mods.noCut && ' (niet meer: je host alles zelf!)'}.{rates.dep > 40 && !rates.mods.noOutage && ' Ook kunnen er storingen optreden in verre datacenters.'}
           </p>
-          <p className="upg-flavor">
-            Iedere stap richting soevereiniteit maakt het ministerie sterker. En een stuk Hollandser.
-          </p>
+          <p className="upg-flavor">Iedere stap richting soevereiniteit maakt het ministerie sterker. En een stuk Hollandser.</p>
           <Bar value={100 - rates.dep} max={100} label={`${100 - rates.dep}% autonoom`} kind="good" />
         </div>
       </div>
@@ -136,6 +134,30 @@ export function ArchiveProgress() {
         <span>{next.name}</span>
         <Bar value={s.resRun.archief} max={next.km2} label={`${pct < 0.01 ? '<0,01' : fmt(pct, n, true)}% bedekt met dossiers`} kind="water" />
       </div>
+      <CosmosProgress />
+    </div>
+  );
+}
+
+/** Na het Ultieme Formulier: verder archiveren, opgeteld over alle rondes. */
+function CosmosProgress() {
+  const { s } = useS();
+  const n = s.settings.notation;
+  if (!finaleDone(s)) return null;
+  const k = cosmosDone(s);
+  if (k >= COSMOS.length) return <div className="area cosmos-done">🌌 Alles is gearchiveerd. Ook deze balk.</div>;
+  const next = COSMOS[k];
+  const pct = Math.min(100, (s.resLife.archief / next.km2) * 100);
+  return (
+    <div className="area cosmos">
+      <span>
+        {next.name} <small>· alle rondes samen</small>
+      </span>
+      <Bar value={s.resLife.archief} max={next.km2} label={`${pct < 0.01 ? '<0,01' : fmt(pct, n, true)}% gearchiveerd`} kind="water" />
+      <small className="hint">
+        Vol = nieuw archiefdepot: archief ×{COSMOS_X}
+        {k > 0 && <> (nu ×{fmt(Math.pow(COSMOS_X, k), n, true)})</>}
+      </small>
     </div>
   );
 }

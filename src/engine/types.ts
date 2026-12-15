@@ -36,6 +36,7 @@ export type Effect =
   | { t: 'notulenRecursion' } // NotaBeter: notulen versterken zichzelf
   | { t: 'startBoost' } // begin elke run met voorsprong
   | { t: 'skipFormatie' }
+  | { t: 'noCompliance' } // nieuwe tools zonder compliance-traject
   | { t: 'unlockBranch'; branch: string }
   | { t: 'tabLuma' } // ontgrendelt LAMA-dashboard
   | { t: 'span'; add: number } // elke leidinggevende begeleidt +add mensen
@@ -111,6 +112,7 @@ export interface MetaDef {
   id: string;
   name: string;
   desc: string;
+  flavor?: string;
   cost: number;
   effects: Effect[];
 }
@@ -192,6 +194,8 @@ export interface Settings {
   jubileaSeenAt: number;
   /** Uitleg bij de eerste reorganisatie al getoond? */
   reorgMemoSeen?: boolean;
+  /** Memo over het volledig gearchiveerde Multiversum al gezien. */
+  multiverseSeen?: boolean;
   /** Uitlegstappen die al getoond/afgerond zijn (zie ui/coachSteps). */
   coachDone?: Record<string, boolean>;
   /** Geen uitleg meer tonen. */
@@ -264,6 +268,8 @@ export interface GameState {
   reorgs: number;
   kabinetten: number;
   bezwaren: number;
+  /** Hoe vaak de Voorjaarsnota is aangenomen (herhaalbaar coalitieakkoord). */
+  nota: number;
   stats: Stats;
   form: FormState;
   floors: number;

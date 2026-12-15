@@ -1,6 +1,6 @@
 import type { AchievementDef, GameState } from '../engine/types';
 import { GENERATORS } from './generators';
-import { CHALLENGES, NL_KM2 } from './prestige';
+import { CHALLENGES, COSMOS, NL_KM2, finaleDone } from './prestige';
 import { UPGRADES } from './upgrades';
 import { LANDMARKS, SHEET_M } from './landmarks';
 
@@ -60,6 +60,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'a_challenge1', name: 'Bezuinigingsexpert', desc: 'Rond een Bezuinigingsronde af.', check: (s) => Object.keys(s.challengeDone).length >= 1 },
   { id: 'a_challengeall', name: 'Rijksbreed Bezuinigd', desc: 'Rond alle Bezuinigingsrondes af.', check: (s) => CHALLENGES.every((c) => s.challengeDone[c.id]) },
   { id: 'a_finale', name: 'Voor de Wet', desc: 'Dien Het Ultieme Formulier in.', check: (s) => s.ended },
+  { id: 'a_multiversum', name: 'Alles is Af', desc: 'Archiveer het Multiversum. Alle versies, ook de concepten.', check: (s) => finaleDone(s) && s.resLife.archief >= COSMOS[COSMOS.length - 1].km2 },
   { id: 'a_bezwaar', name: 'Bezwaar Gemaakt', desc: 'Maak bezwaar tegen het besluit.', check: (s) => s.bezwaren >= 1 },
   { id: 'a_post10', name: 'Inbox Zero (heel even)', desc: 'Handel 10 stukken post goed af.', check: (s) => s.stats.mailHandled >= 10 },
   { id: 'a_post250', name: 'Postkamerkampioen', desc: 'Handel 250 stukken post af.', check: (s) => s.stats.mailHandled >= 250 },

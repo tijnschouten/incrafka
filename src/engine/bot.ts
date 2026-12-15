@@ -7,7 +7,7 @@ import { METAS } from '../data/prestige';
 import { SKILLS } from '../data/skilltree';
 import { FINALE_ID, UPGRADES } from '../data/upgrades';
 import {
-  buyGen, buyMeta, buySkill, buyUpgrade, canBuyGen, clickEvent, handleMail, kabinetswissel, promote, reorganize, skillState, stamp, startTender,
+  buyGen, buyMeta, buyNota, buySkill, buyUpgrade, canBuyGen, clickEvent, handleMail, kabinetswissel, promote, reorganize, skillState, stamp, startTender,
   upgradeAvailable, upgradeBlocked,
 } from './actions';
 import { canAfford, computeMods, computeRates, genCost, genVisible, hireRoom, kabinetGain, promotionCost, promotionPps, reorgGain, upgradeCost } from './formulas';
@@ -151,6 +151,7 @@ export function createBot(opts: BotOptions = {}) {
       bestRateGain = 0;
     }
     for (const md of [...METAS].sort((a, b) => a.cost - b.cost)) buyMeta(s, md.id);
+    if (METAS.every((md) => s.meta[md.id])) while (buyNota(s));
   }
 
   /** Een speler die elke paar seconden iets willekeurigs koopt dat betaalbaar is. */

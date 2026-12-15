@@ -1,5 +1,5 @@
 import { GENERATORS, GEN_BY_ID } from '../data/generators';
-import { CHALLENGE_BY_ID, META_BY_ID, REORG_MIN, REORG_SCALE } from '../data/prestige';
+import { CHALLENGE_BY_ID, COSMOS_X, META_BY_ID, NOTA_X, REORG_MIN, REORG_SCALE, cosmosDone } from '../data/prestige';
 import { SKILL_BY_ID } from '../data/skilltree';
 import { UPGRADE_BY_ID } from '../data/upgrades';
 import { backlogPenalty } from '../data/inbox';
@@ -40,6 +40,7 @@ export interface Mods {
   formBonus: number;
   autonomyBonus: boolean;
   caBonus: boolean;
+  noCompliance: boolean;
   notulenRecursion: boolean;
   startBoost: boolean;
   startGens: Record<string, number>;
@@ -65,7 +66,7 @@ function baseMods(): Mods {
     click: 1, clickPps: 0, cost: 1, toolCost: 1, autonomieCost: 1, innovCost: 1, syn: [], tender: 1, tenderAuto: false,
     depAdd: 0, noCut: false, noOutage: false, autoClick: 0, eventFreq: 1, eventPower: 1, eventAuto: false,
     notabene: 0.1, notabeneOn: false, luma: 0, resBoost: 1, milestone: 1.5, prestige: 1, autobuyGens: false,
-    autobuyUpgrades: false, offlineHours: 1, formBonus: 1, autonomyBonus: false, caBonus: false,
+    autobuyUpgrades: false, offlineHours: 1, formBonus: 1, autonomyBonus: false, caBonus: false, noCompliance: false,
     notulenRecursion: false, startBoost: false, startGens: {}, keepUpgrades: [], perUpgrade: 0, perRank: 1, perReorg: 0, skipFormatie: false, branches: new Set(['root', 'beleid', 'uitvoering', 'iv', 'autonomie']), tabLuma: false,
     spanAdd: 0, spanMult: 1, spanYou: 0, rankCost: 1, inboxRate: 1, inboxValue: 1, inboxAuto: 0,
   };
@@ -112,6 +113,7 @@ function apply(m: Mods, e: Effect) {
     case 'perRank': m.perRank *= e.x; break;
     case 'perReorg': m.perReorg += e.pct; break;
     case 'skipFormatie': m.skipFormatie = true; break;
+    case 'noCompliance': m.noCompliance = true; break;
     case 'unlockBranch': m.branches.add(e.branch); break;
     case 'tabLuma': m.tabLuma = true; break;
     case 'span': m.spanAdd += e.add; break;
@@ -159,6 +161,9 @@ export function computeMods(s: GameState): Mods {
   if (m.perReorg) m.all *= 1 + m.perReorg * s.reorgs;
   m.all *= Math.pow(5, s.bezwaren);
   if (m.caBonus) m.all *= 1 + s.caTotal;
+  m.all *= Math.pow(NOTA_X, s.nota);
+  // Elk gebied voorbij het Zonnestelsel dat vol is, wordt zelf archiefdepot: archief ×10.
+  m.res.archief *= Math.pow(COSMOS_X, cosmosDone(s));
   // Uitdaging-modificaties
   if (s.activeChallenge === 'c_kaasschaaf') m.all *= 0.25;
   if (s.activeChallenge === 'c_papierloos') { m.click = 0; m.clickPps = 0; m.autoClick = 0; }
@@ -333,7 +338,7 @@ export function genVisible(s: GameState, g: GeneratorDef): boolean {
 /** Duur van het compliance-traject voor een nieuwe tool. */
 export const COMPLIANCE_BASE = 45;
 export function complianceTime(m: Mods): number {
-  return COMPLIANCE_BASE * m.tender;
+  return m.noCompliance ? 0 : COMPLIANCE_BASE * m.tender;
 }
 
 export function tenderTime(g: GeneratorDef, m: Mods): number {

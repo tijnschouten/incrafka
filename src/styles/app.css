@@ -249,6 +249,10 @@ h3 { font-size: 15px; margin: 16px 0 8px; color: var(--ink-soft); }
 .archive-progress h3 { margin-top: 0; }
 .area { font-size: 12px; }
 .area-done { font-size: 12px; color: var(--good); margin-bottom: 6px; }
+.area.cosmos { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.area.cosmos > span small, .area.cosmos .hint { font-size: 11px; color: var(--ink-soft); }
+.cosmos-done { margin-top: 8px; font-weight: 700; color: #7b4fb0; }
+.nota-level { font-size: 11px; font-weight: 600; color: var(--good); margin-left: 4px; }
 
 /* ── Skill tree ───────────────────────────────────────────────────── */
 .tree-wrap { display: grid; grid-template-columns: 1fr 220px; gap: 12px; }

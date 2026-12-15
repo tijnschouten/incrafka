@@ -202,6 +202,7 @@ export const actions = {
   reorganize: () => act((s) => A.reorganize(s)),
   kabinetswissel: () => act((s) => A.kabinetswissel(s)),
   buyMeta: (id: string) => act((s) => A.buyMeta(s, id)),
+  buyNota: () => act((s) => A.buyNota(s)),
   startChallenge: (id: string) => act((s) => A.startChallenge(s, id)),
   abandonChallenge: () => act((s) => A.abandonChallenge(s)),
   bezwaar: () => act((s) => A.bezwaar(s)),

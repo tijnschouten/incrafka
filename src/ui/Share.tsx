@@ -11,8 +11,9 @@ export function shareText(s: GameState, ending = false): string {
   const p = fmt(s.resLife.paraaf, 'nl');
   const r = s.reorgs;
   const reorgs = r > 0 ? ` en ${r} reorganisatie${r === 1 ? '' : 's'}` : '';
+  const b = s.bezwaren;
   const body = ending
-    ? `Ik heb het Ultieme Formulier ingediend bij het Ministerie van Aanvragen en Wachttijden. ${p} paraafjes${reorgs} en ${fmtTime(s.stats.playTime)} later: mijn aanvraag is in behandeling genomen. 🖋️`
+    ? `Ik heb het Ultieme Formulier ingediend bij het Ministerie van Aanvragen en Wachttijden${b > 0 ? `, en ${b} keer bezwaar gemaakt` : ''}. ${p} paraafjes${reorgs} en ${fmtTime(s.stats.playTime)} later: mijn aanvraag is in behandeling genomen. 🖋️`
     : `Ik ben nu ${RANKS[s.rank].name} bij het Ministerie van Aanvragen en Wachttijden. ${p} paraafjes${reorgs} later is mijn aanvraag nog steeds in behandeling. 🖋️`;
   return `${body}\n\nSpeel Incrafka: ${SITE_URL}`;
 }

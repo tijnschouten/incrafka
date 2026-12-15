@@ -10,7 +10,7 @@ import { Header } from './Header';
 import { Jubilea, Settings } from './Jubilea';
 import { Loket } from './Loket';
 import { Luma } from './Luma';
-import { Ending, EventPopup, Formatie, Intro, Notices, Ticker, OtherTab, ReorgMemo } from './Overlays';
+import { Ending, EventPopup, Formatie, Intro, MultiverseMemo, Notices, Ticker, OtherTab, ReorgMemo } from './Overlays';
 import { Bezuinigingen, Kabinet, Reorganisatie } from './Prestige';
 import { SkillTree } from './SkillTree';
 import { SKILLS } from '../data/skilltree';
@@ -211,6 +211,7 @@ export function App() {
       <OtherTab />
       <Ending />
       <ReorgMemo />
+      <MultiverseMemo />
       <Coach />
       <AmbiDock go={(t) => {
         setTab(t);

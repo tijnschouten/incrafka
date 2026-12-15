@@ -28,5 +28,4 @@ export const AREAS = [
   { name: 'de Aarde', km2: 510_000_000 },
   { name: 'de Maan', km2: 548_000_000 },
   { name: 'het Zonnestelsel (alle oppervlakken)', km2: 5.1e10 },
-  { name: 'de Melkweg (bij benadering, in behandeling)', km2: 1e30 },
 ];

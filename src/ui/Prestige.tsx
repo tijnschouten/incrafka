@@ -1,4 +1,4 @@
-import { CHALLENGES, CHALLENGE_BY_ID, METAS, REORG_MIN } from '../data/prestige';
+import { CHALLENGES, CHALLENGE_BY_ID, METAS, NOTA_X, REORG_MIN, notaCost } from '../data/prestige';
 import { challengeGoal, kabinetGain, nextReorgAt, reorgAdvice, reorgGain } from '../engine/formulas';
 import { fmt, fmtTime } from '../engine/format';
 import { actions } from '../store';
@@ -14,8 +14,8 @@ export function Reorganisatie() {
     <Panel title="Reorganisatie" sub="Alles anders, zodat alles hetzelfde kan blijven. Maar dan beter.">
       <div className="prestige-box">
         <p>
-          Bij een reorganisatie lever je je paraafjes, medewerkers, innovaties en tools in. Daarvoor krijg je <b>schaalverhogingen</b>:
-          elk geeft permanent +5% productie, en je besteedt ze in <b>Het Functiehuis</b>.
+          Bij een reorganisatie lever je je paraafjes, medewerkers, innovaties en tools in. Daarvoor krijg je <b>schaalverhogingen</b>: elk geeft permanent +5% productie, en je besteedt ze in{' '}
+          <b>Het Functiehuis</b>.
         </p>
         <p className="upg-flavor">Je afdeling krijgt bovendien een fonkelnieuwe naam. Het briefpapier wordt al gedrukt.</p>
         {s.resRun.paraaf < REORG_MIN ? (
@@ -29,14 +29,14 @@ export function Reorganisatie() {
             <div className={`reorg-advice ${adv.verdict}`}>
               {adv.verdict === 'go' && (
                 <>
-                  <b>✅ Reorganiseren loont nu.</b> Je permanente productiebonus stijgt met {Math.round(adv.pct)}%, en je krijgt {gain} punten voor
-                  het Functiehuis. Met die bonus ben je je huidige stand meestal snel weer voorbij.
+                  <b>✅ Reorganiseren loont nu.</b> Je permanente productiebonus stijgt met {Math.round(adv.pct)}%, en je krijgt {gain} punten voor het Functiehuis. Met die bonus ben je je huidige
+                  stand meestal snel weer voorbij.
                 </>
               )}
               {adv.verdict === 'slow' && (
                 <>
-                  <b>🟡 Doorspelen gaat traag:</b> de volgende schaalverhoging duurt nog ~{fmtTime(adv.toNext)}. Reorganiseren levert nu +
-                  {Math.round(adv.pct)}% bonus op. Prima moment, als je niet net een dure aankoop gepland had.
+                  <b>🟡 Doorspelen gaat traag:</b> de volgende schaalverhoging duurt nog ~{fmtTime(adv.toNext)}. Reorganiseren levert nu +{Math.round(adv.pct)}% bonus op. Prima moment, als je niet net
+                  een dure aankoop gepland had.
                 </>
               )}
               {adv.verdict === 'wait' && (
@@ -46,7 +46,9 @@ export function Reorganisatie() {
                 </>
               )}
             </div>
-            <p className="hint">Volgende schaalverhoging bij {fmt(nextAt, n)} paraafjes · deze run duurt al {fmtTime(s.stats.runTime)}</p>
+            <p className="hint">
+              Volgende schaalverhoging bij {fmt(nextAt, n)} paraafjes · deze run duurt al {fmtTime(s.stats.runTime)}
+            </p>
             <ConfirmButton className="btn big danger" onConfirm={actions.reorganize} confirmText="Ja, reorganiseren!">
               Reorganisatie doorvoeren
             </ConfirmButton>
@@ -67,9 +69,8 @@ export function Bezuinigingen() {
   return (
     <Panel title="Bezuinigingsrondes" sub="Taakstelling! Lukt het met minder? Natuurlijk lukt het met minder.">
       <p className="hint">
-        Een bezuinigingsronde is een reorganisatie (je krijgt je schaalverhogingen) waarna je een ronde speelt onder strenge voorwaarden.
-        Haal het doel en verdien een permanente beloning. Het doel schaalt mee met je beste ronde tot nu toe. Lukt het niet? Afbreken mag
-        altijd: de beperking vervalt en je speelt gewoon verder.
+        Een bezuinigingsronde is een reorganisatie (je krijgt je schaalverhogingen) waarna je een ronde speelt onder strenge voorwaarden. Haal het doel en verdien een permanente beloning. Het doel
+        schaalt mee met je beste ronde tot nu toe. Lukt het niet? Afbreken mag altijd: de beperking vervalt en je speelt gewoon verder.
       </p>
       {active && (
         <div className="challenge active">
@@ -110,11 +111,18 @@ export function Kabinet() {
   const { s } = useS();
   const gain = kabinetGain(s);
   return (
-    <Panel title="Kabinet" sub={<span>Coalitieakkoorden: <b>{s.ca}</b> (totaal {s.caTotal})</span>}>
+    <Panel
+      title="Kabinet"
+      sub={
+        <span>
+          Coalitieakkoorden: <b>{s.ca}</b> (totaal {s.caTotal})
+        </span>
+      }
+    >
       <div className="prestige-box kabinet">
         <p>
-          Het kabinet valt. Bij een <b>kabinetswissel</b> verdwijnt alles van deze periode, inclusief je schaalverhogingen en je hele
-          Functiehuis. Wat blijft: ambtsjubilea, bezuinigingsrondes en <b>coalitieakkoorden</b> voor permanente hervormingen.
+          Het kabinet valt. Bij een <b>kabinetswissel</b> verdwijnt alles van deze periode, inclusief je schaalverhogingen en je hele Functiehuis. Wat blijft: ambtsjubilea, bezuinigingsrondes en{' '}
+          <b>coalitieakkoorden</b> voor permanente hervormingen.
         </p>
         <p className="upg-flavor">Daarna volgt een formatie. Alleen lopende zaken gaan door.</p>
         {gain > 0 ? (
@@ -133,10 +141,20 @@ export function Kabinet() {
             <button key={md.id} className={`upg meta ${owned ? 'owned' : s.ca >= md.cost ? 'afford' : ''}`} disabled={owned || s.ca < md.cost} onClick={() => actions.buyMeta(md.id)}>
               <div className="upg-name">{md.name}</div>
               <div className="upg-desc">{md.desc}</div>
+              {md.flavor && <div className="upg-flavor">{md.flavor}</div>}
               <div className="cost">{owned ? '✓ vastgelegd in coalitieakkoord' : `📜 ${md.cost} coalitieakkoord${md.cost === 1 ? '' : 'en'}`}</div>
             </button>
           );
         })}
+        <button className={`upg meta nota ${s.ca >= notaCost(s.nota) ? 'afford' : ''}`} disabled={s.ca < notaCost(s.nota)} onClick={() => actions.buyNota()}>
+          <div className="upg-name">Voorjaarsnota {s.nota > 0 && <span className="nota-level">×{s.nota} aangenomen</span>}</div>
+          <div className="upg-desc">
+            Alle productie ×{String(NOTA_X).replace('.', ',')}. Kan elk jaar opnieuw, maar wordt steeds duurder.
+            {s.nota > 0 && <> Nu samen ×{fmt(Math.pow(NOTA_X, s.nota), s.settings.notation, true)}.</>}
+          </div>
+          <div className="upg-flavor">Elk voorjaar een nota. Elk najaar een suppletoire begroting om de nota te repareren.</div>
+          <div className="cost">📜 {notaCost(s.nota)} coalitieakkoorden</div>
+        </button>
       </div>
     </Panel>
   );
